@@ -16,6 +16,9 @@ from dscnn_baseline.common import config,runtime,source,write_json
 from dscnn_baseline.frontend import LogMel,windows
 from dscnn_baseline.export import interpreter_for,predict_int8
 from dscnn_baseline import decisions
+from dscnn_baseline.playback import frames, presence
+
+DEFAULT_BUNDLE = ROOT.parents[1] / "models/domestic_siren_20261201"
 
 
 def predict(bundle,audio,backend="int8"):
@@ -39,23 +42,35 @@ def predict(bundle,audio,backend="int8"):
         with wave.open(str(wav)) as handle:
             pcm=np.frombuffer(handle.readframes(handle.getnframes()),dtype="<i2")
         frontend=LogMel()
-        features=np.stack([frontend(chunk) for _,chunk in windows(pcm)])
+        streaming = policy["kind"] == "s3_two_of_three"
+        chunks = frames(pcm) if streaming else (chunk for _, chunk in windows(pcm))
+        features = np.stack([frontend(chunk) for chunk in chunks])
     # Deliberate host inference, unrelated to the fail-closed GPU training path.
     tf,keras=runtime("cpu")
     if backend=="int8":
-        probabilities=predict_int8(interpreter_for(tf,bundle/"dscnn_int8.tflite"),features)
+        binary = metadata.get("int8_model", "dscnn_int8.tflite")
+        if binary not in manifest["files"]:
+            raise ValueError("Missing int8 model from bundle manifest")
+        probabilities=predict_int8(interpreter_for(tf,bundle/binary),features)
     elif backend=="float":
         model=keras.models.load_model(str(bundle/"classifier.keras"),compile=False)
         probabilities=np.concatenate([model(features[i:i+128],training=False).numpy() for i in range(0,len(features),128)])
     else:raise ValueError("Backend must be int8 or float")
     mean=probabilities.mean(0)
     row={f"p_{label}":float(mean[index]) for label,index in source.LABELS.items()}
-    if policy["kind"] == "per_target_argmax_confidence_rejection":
+    extra = {}
+    if streaming:
+        scores = np.clip(np.floor(probabilities * 256 + .5), 0, 255).astype(int)
+        detected = presence(scores, policy["integer_cuts"]).any(axis=0)
+        alerts = [label for label, hit in zip(("fire_alarm", "doorbell"), detected) if hit]
+        decision = {"predicted_label": alerts[0] if alerts else "other"}
+        extra = {"alerts": alerts, "pre_roll_s": .5, "post_roll_s": 1.0}
+    elif policy["kind"] == "per_target_argmax_confidence_rejection":
         from improvement.policy import apply
         decision=apply([row],policy["thresholds"])[0]
     else:
         decision=decisions.apply([row],policy["threshold"])[0]
-    return {"kind":"offline_single_file_inference","backend":backend,"audio":str(audio),
+    return {**extra, "kind":"offline_single_file_inference","backend":backend,"audio":str(audio),
             "audio_sha256":source.sha256(audio),"duration_s":len(pcm)/16000,"window_count":len(features),
             "probabilities":{label:float(mean[index]) for label,index in source.LABELS.items()},
             "predicted_label":decision["predicted_label"],"decision_policy":policy,
@@ -64,7 +79,7 @@ def predict(bundle,audio,backend="int8"):
 
 if __name__=="__main__":
     parser=argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--bundle",type=Path,required=True)
+    parser.add_argument("--bundle",type=Path,default=DEFAULT_BUNDLE)
     parser.add_argument("--audio",type=Path,required=True)
     parser.add_argument("--backend",choices=("int8","float"),default="int8")
     parser.add_argument("--output",type=Path)

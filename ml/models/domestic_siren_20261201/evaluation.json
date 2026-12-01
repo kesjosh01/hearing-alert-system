@@ -1,0 +1,862 @@
+[
+  {
+    "id": "gongu-13252139",
+    "label": "doorbell",
+    "role": "fit",
+    "scope": "region",
+    "windows": 12,
+    "new": {
+      "fire": false,
+      "bell": true
+    },
+    "float_int8_same_top1": 12,
+    "first_present_end_s": [
+      null,
+      1.0
+    ],
+    "previous_domestic": {
+      "fire": false,
+      "bell": true
+    }
+  },
+  {
+    "id": "kr-db-01",
+    "label": "doorbell",
+    "role": "fit",
+    "scope": "region",
+    "windows": 12,
+    "new": {
+      "fire": false,
+      "bell": true
+    },
+    "float_int8_same_top1": 12,
+    "first_present_end_s": [
+      null,
+      2.0
+    ],
+    "previous_domestic": {
+      "fire": false,
+      "bell": true
+    }
+  },
+  {
+    "id": "kr-db-02",
+    "label": "doorbell",
+    "role": "fit",
+    "scope": "region",
+    "windows": 11,
+    "new": {
+      "fire": false,
+      "bell": true
+    },
+    "float_int8_same_top1": 11,
+    "first_present_end_s": [
+      null,
+      1.5
+    ],
+    "previous_domestic": {
+      "fire": false,
+      "bell": true
+    }
+  },
+  {
+    "id": "kr-db-04",
+    "label": "doorbell",
+    "role": "fit",
+    "scope": "region",
+    "windows": 15,
+    "new": {
+      "fire": false,
+      "bell": true
+    },
+    "float_int8_same_top1": 14,
+    "first_present_end_s": [
+      null,
+      1.5
+    ],
+    "previous_domestic": {
+      "fire": false,
+      "bell": true
+    }
+  },
+  {
+    "id": "kr-db-06",
+    "label": "doorbell",
+    "role": "fit",
+    "scope": "region",
+    "windows": 25,
+    "new": {
+      "fire": false,
+      "bell": true
+    },
+    "float_int8_same_top1": 25,
+    "first_present_end_s": [
+      null,
+      3.5
+    ],
+    "previous_domestic": {
+      "fire": false,
+      "bell": true
+    }
+  },
+  {
+    "id": "kr-db-07",
+    "label": "doorbell",
+    "role": "fit",
+    "scope": "region",
+    "windows": 7,
+    "new": {
+      "fire": false,
+      "bell": true
+    },
+    "float_int8_same_top1": 7,
+    "first_present_end_s": [
+      null,
+      1.0
+    ],
+    "previous_domestic": {
+      "fire": false,
+      "bell": true
+    }
+  },
+  {
+    "id": "kr-db-08",
+    "label": "doorbell",
+    "role": "fit",
+    "scope": "region",
+    "windows": 9,
+    "new": {
+      "fire": false,
+      "bell": true
+    },
+    "float_int8_same_top1": 9,
+    "first_present_end_s": [
+      null,
+      1.0
+    ],
+    "previous_domestic": {
+      "fire": false,
+      "bell": true
+    }
+  },
+  {
+    "id": "kr-db-09",
+    "label": "doorbell",
+    "role": "fit",
+    "scope": "region",
+    "windows": 6,
+    "new": {
+      "fire": false,
+      "bell": true
+    },
+    "float_int8_same_top1": 6,
+    "first_present_end_s": [
+      null,
+      1.0
+    ],
+    "previous_domestic": {
+      "fire": false,
+      "bell": true
+    }
+  },
+  {
+    "id": "kr-db-10",
+    "label": "doorbell",
+    "role": "fit",
+    "scope": "region",
+    "windows": 7,
+    "new": {
+      "fire": false,
+      "bell": true
+    },
+    "float_int8_same_top1": 7,
+    "first_present_end_s": [
+      null,
+      1.0
+    ],
+    "previous_domestic": {
+      "fire": false,
+      "bell": true
+    }
+  },
+  {
+    "id": "kr-db-11",
+    "label": "doorbell",
+    "role": "fit",
+    "scope": "region",
+    "windows": 8,
+    "new": {
+      "fire": false,
+      "bell": true
+    },
+    "float_int8_same_top1": 8,
+    "first_present_end_s": [
+      null,
+      1.0
+    ],
+    "previous_domestic": {
+      "fire": false,
+      "bell": true
+    }
+  },
+  {
+    "id": "kr-db-12",
+    "label": "doorbell",
+    "role": "fit",
+    "scope": "region",
+    "windows": 6,
+    "new": {
+      "fire": false,
+      "bell": true
+    },
+    "float_int8_same_top1": 6,
+    "first_present_end_s": [
+      null,
+      1.0
+    ],
+    "previous_domestic": {
+      "fire": false,
+      "bell": true
+    }
+  },
+  {
+    "id": "kr-db-13",
+    "label": "doorbell",
+    "role": "fit",
+    "scope": "region",
+    "windows": 6,
+    "new": {
+      "fire": false,
+      "bell": true
+    },
+    "float_int8_same_top1": 6,
+    "first_present_end_s": [
+      null,
+      1.0
+    ],
+    "previous_domestic": {
+      "fire": false,
+      "bell": true
+    }
+  },
+  {
+    "id": "kr-db-15",
+    "label": "doorbell",
+    "role": "fit",
+    "scope": "region",
+    "windows": 5,
+    "new": {
+      "fire": false,
+      "bell": true
+    },
+    "float_int8_same_top1": 5,
+    "first_present_end_s": [
+      null,
+      1.0
+    ],
+    "previous_domestic": {
+      "fire": false,
+      "bell": true
+    }
+  },
+  {
+    "id": "kr-user-db-01",
+    "label": "doorbell",
+    "role": "fit",
+    "scope": "region",
+    "windows": 15,
+    "new": {
+      "fire": false,
+      "bell": true
+    },
+    "float_int8_same_top1": 15,
+    "first_present_end_s": [
+      null,
+      2.0
+    ],
+    "previous_domestic": {
+      "fire": false,
+      "bell": true
+    }
+  },
+  {
+    "id": "kr-user-db-02",
+    "label": "doorbell",
+    "role": "fit",
+    "scope": "region",
+    "windows": 14,
+    "new": {
+      "fire": false,
+      "bell": true
+    },
+    "float_int8_same_top1": 14,
+    "first_present_end_s": [
+      null,
+      1.5
+    ],
+    "previous_domestic": {
+      "fire": false,
+      "bell": true
+    }
+  },
+  {
+    "id": "kr-user-db-03",
+    "label": "doorbell",
+    "role": "fit",
+    "scope": "region",
+    "windows": 15,
+    "new": {
+      "fire": false,
+      "bell": true
+    },
+    "float_int8_same_top1": 15,
+    "first_present_end_s": [
+      null,
+      1.5
+    ],
+    "previous_domestic": {
+      "fire": false,
+      "bell": true
+    }
+  },
+  {
+    "id": "kr-user-db-05",
+    "label": "doorbell",
+    "role": "fit",
+    "scope": "region",
+    "windows": 20,
+    "new": {
+      "fire": false,
+      "bell": true
+    },
+    "float_int8_same_top1": 20,
+    "first_present_end_s": [
+      null,
+      2.0
+    ],
+    "previous_domestic": {
+      "fire": false,
+      "bell": true
+    }
+  },
+  {
+    "id": "kr-user-db-10",
+    "label": "doorbell",
+    "role": "fit",
+    "scope": "region",
+    "windows": 12,
+    "new": {
+      "fire": false,
+      "bell": true
+    },
+    "float_int8_same_top1": 12,
+    "first_present_end_s": [
+      null,
+      1.5
+    ],
+    "previous_domestic": {
+      "fire": false,
+      "bell": true
+    }
+  },
+  {
+    "id": "kr-user-db-08",
+    "label": "doorbell",
+    "role": "fit",
+    "scope": "region",
+    "windows": 19,
+    "new": {
+      "fire": false,
+      "bell": true
+    },
+    "float_int8_same_top1": 19,
+    "first_present_end_s": [
+      null,
+      3.0
+    ],
+    "previous_domestic": {
+      "fire": false,
+      "bell": true
+    }
+  },
+  {
+    "id": "kr-user-db-09",
+    "label": "doorbell",
+    "role": "fit",
+    "scope": "region",
+    "windows": 19,
+    "new": {
+      "fire": false,
+      "bell": true
+    },
+    "float_int8_same_top1": 19,
+    "first_present_end_s": [
+      null,
+      1.0
+    ],
+    "previous_domestic": {
+      "fire": false,
+      "bell": true
+    }
+  },
+  {
+    "id": "kr-user-db-07",
+    "label": "doorbell",
+    "role": "fit",
+    "scope": "region",
+    "windows": 13,
+    "new": {
+      "fire": false,
+      "bell": true
+    },
+    "float_int8_same_top1": 13,
+    "first_present_end_s": [
+      null,
+      1.0
+    ],
+    "previous_domestic": {
+      "fire": false,
+      "bell": true
+    }
+  },
+  {
+    "id": "kr-user-db-06",
+    "label": "doorbell",
+    "role": "fit",
+    "scope": "region",
+    "windows": 27,
+    "new": {
+      "fire": false,
+      "bell": true
+    },
+    "float_int8_same_top1": 27,
+    "first_present_end_s": [
+      null,
+      8.0
+    ],
+    "previous_domestic": {
+      "fire": false,
+      "bell": true
+    }
+  },
+  {
+    "id": "kr-db-03",
+    "label": "doorbell",
+    "role": "fit",
+    "scope": "region",
+    "windows": 13,
+    "new": {
+      "fire": false,
+      "bell": true
+    },
+    "float_int8_same_top1": 13,
+    "first_present_end_s": [
+      null,
+      2.5
+    ],
+    "previous_domestic": {
+      "fire": false,
+      "bell": true
+    }
+  },
+  {
+    "id": "kr-db-05",
+    "label": "doorbell",
+    "role": "fit",
+    "scope": "region",
+    "windows": 17,
+    "new": {
+      "fire": false,
+      "bell": true
+    },
+    "float_int8_same_top1": 17,
+    "first_present_end_s": [
+      null,
+      1.0
+    ],
+    "previous_domestic": {
+      "fire": false,
+      "bell": true
+    }
+  },
+  {
+    "id": "kr-db-14",
+    "label": "doorbell",
+    "role": "fit",
+    "scope": "region",
+    "windows": 4,
+    "new": {
+      "fire": false,
+      "bell": true
+    },
+    "float_int8_same_top1": 4,
+    "first_present_end_s": [
+      null,
+      1.0
+    ],
+    "previous_domestic": {
+      "fire": false,
+      "bell": true
+    }
+  },
+  {
+    "id": "kr-user-db-04",
+    "label": "doorbell",
+    "role": "fit",
+    "scope": "region",
+    "windows": 37,
+    "new": {
+      "fire": false,
+      "bell": true
+    },
+    "float_int8_same_top1": 37,
+    "first_present_end_s": [
+      null,
+      3.5
+    ],
+    "previous_domestic": {
+      "fire": false,
+      "bell": true
+    }
+  },
+  {
+    "id": "kr-home-db-20261201",
+    "label": "doorbell",
+    "role": "fit",
+    "scope": "region",
+    "windows": 4,
+    "new": {
+      "fire": false,
+      "bell": true
+    },
+    "float_int8_same_top1": 4,
+    "first_present_end_s": [
+      null,
+      1.0
+    ],
+    "previous_domestic": {
+      "fire": false,
+      "bell": false
+    }
+  },
+  {
+    "id": "kr-home-db-20261201",
+    "label": "doorbell",
+    "role": "fit",
+    "scope": "whole",
+    "windows": 24,
+    "new": {
+      "fire": false,
+      "bell": true
+    },
+    "float_int8_same_top1": 24,
+    "first_present_end_s": [
+      null,
+      1.5
+    ],
+    "previous_domestic": {
+      "fire": false,
+      "bell": false
+    }
+  },
+  {
+    "id": "kr-home-background",
+    "label": "other",
+    "role": "fit",
+    "scope": "region",
+    "windows": 18,
+    "new": {
+      "fire": false,
+      "bell": false
+    },
+    "float_int8_same_top1": 18,
+    "first_present_end_s": [
+      null,
+      null
+    ],
+    "previous_domestic": {
+      "fire": false,
+      "bell": false
+    }
+  },
+  {
+    "id": "kr-user-dl-01",
+    "label": "other",
+    "role": "fit",
+    "scope": "region",
+    "windows": 13,
+    "new": {
+      "fire": false,
+      "bell": false
+    },
+    "float_int8_same_top1": 13,
+    "first_present_end_s": [
+      null,
+      null
+    ],
+    "previous_domestic": {
+      "fire": false,
+      "bell": true
+    }
+  },
+  {
+    "id": "kr-user-dl-02",
+    "label": "other",
+    "role": "fit",
+    "scope": "region",
+    "windows": 50,
+    "new": {
+      "fire": false,
+      "bell": false
+    },
+    "float_int8_same_top1": 50,
+    "first_present_end_s": [
+      null,
+      null
+    ],
+    "previous_domestic": {
+      "fire": false,
+      "bell": true
+    }
+  },
+  {
+    "id": "kr-user-dl-03",
+    "label": "other",
+    "role": "fit",
+    "scope": "region",
+    "windows": 12,
+    "new": {
+      "fire": false,
+      "bell": false
+    },
+    "float_int8_same_top1": 12,
+    "first_present_end_s": [
+      null,
+      null
+    ],
+    "previous_domestic": {
+      "fire": false,
+      "bell": true
+    }
+  },
+  {
+    "id": "kr-user-dl-04",
+    "label": "other",
+    "role": "fit",
+    "scope": "region",
+    "windows": 22,
+    "new": {
+      "fire": false,
+      "bell": false
+    },
+    "float_int8_same_top1": 22,
+    "first_present_end_s": [
+      null,
+      null
+    ],
+    "previous_domestic": {
+      "fire": false,
+      "bell": true
+    }
+  },
+  {
+    "id": "kr-user-dl-05",
+    "label": "other",
+    "role": "control",
+    "scope": "region",
+    "windows": 24,
+    "new": {
+      "fire": false,
+      "bell": false
+    },
+    "float_int8_same_top1": 24,
+    "first_present_end_s": [
+      null,
+      null
+    ],
+    "previous_domestic": {
+      "fire": false,
+      "bell": false
+    }
+  },
+  {
+    "id": "kr-user-dl-07",
+    "label": "other",
+    "role": "control",
+    "scope": "region",
+    "windows": 52,
+    "new": {
+      "fire": false,
+      "bell": true
+    },
+    "float_int8_same_top1": 50,
+    "first_present_end_s": [
+      null,
+      1.5
+    ],
+    "previous_domestic": {
+      "fire": false,
+      "bell": false
+    }
+  },
+  {
+    "id": "fire-08-continuous",
+    "label": "fire_alarm",
+    "role": "fit",
+    "scope": "region",
+    "windows": 12,
+    "new": {
+      "fire": true,
+      "bell": false
+    },
+    "float_int8_same_top1": 12,
+    "first_present_end_s": [
+      1.5,
+      null
+    ],
+    "previous_domestic": {
+      "fire": true,
+      "bell": false
+    }
+  },
+  {
+    "id": "fire-08-continuous",
+    "label": "fire_alarm",
+    "role": "fit",
+    "scope": "whole",
+    "windows": 22,
+    "new": {
+      "fire": true,
+      "bell": false
+    },
+    "float_int8_same_top1": 22,
+    "first_present_end_s": [
+      2.0,
+      null
+    ],
+    "previous_domestic": {
+      "fire": true,
+      "bell": false
+    }
+  },
+  {
+    "id": "fire-13-continuous",
+    "label": "fire_alarm",
+    "role": "fit",
+    "scope": "region",
+    "windows": 11,
+    "new": {
+      "fire": true,
+      "bell": false
+    },
+    "float_int8_same_top1": 11,
+    "first_present_end_s": [
+      1.5,
+      null
+    ],
+    "previous_domestic": {
+      "fire": true,
+      "bell": false
+    }
+  },
+  {
+    "id": "fire-13-continuous",
+    "label": "fire_alarm",
+    "role": "fit",
+    "scope": "whole",
+    "windows": 193,
+    "new": {
+      "fire": true,
+      "bell": false
+    },
+    "float_int8_same_top1": 193,
+    "first_present_end_s": [
+      4.5,
+      null
+    ],
+    "previous_domestic": {
+      "fire": true,
+      "bell": false
+    }
+  },
+  {
+    "id": "announcement-13",
+    "label": "other",
+    "role": "fit",
+    "scope": "region",
+    "windows": 136,
+    "new": {
+      "fire": false,
+      "bell": false
+    },
+    "float_int8_same_top1": 136,
+    "first_present_end_s": [
+      null,
+      null
+    ],
+    "previous_domestic": {
+      "fire": true,
+      "bell": false
+    }
+  },
+  {
+    "id": "announcement-07",
+    "label": "other",
+    "role": "fit",
+    "scope": "region",
+    "windows": 21,
+    "new": {
+      "fire": false,
+      "bell": false
+    },
+    "float_int8_same_top1": 21,
+    "first_present_end_s": [
+      null,
+      null
+    ],
+    "previous_domestic": {
+      "fire": true,
+      "bell": false
+    }
+  },
+  {
+    "id": "fire-10-continuous",
+    "label": "fire_alarm",
+    "role": "fit",
+    "scope": "region",
+    "windows": 12,
+    "new": {
+      "fire": true,
+      "bell": false
+    },
+    "float_int8_same_top1": 12,
+    "first_present_end_s": [
+      1.5,
+      null
+    ],
+    "previous_domestic": {
+      "fire": false,
+      "bell": false
+    }
+  },
+  {
+    "id": "fire-10-continuous",
+    "label": "fire_alarm",
+    "role": "fit",
+    "scope": "whole",
+    "windows": 39,
+    "new": {
+      "fire": true,
+      "bell": false
+    },
+    "float_int8_same_top1": 39,
+    "first_present_end_s": [
+      3.5,
+      null
+    ],
+    "previous_domestic": {
+      "fire": false,
+      "bell": false
+    }
+  }
+]

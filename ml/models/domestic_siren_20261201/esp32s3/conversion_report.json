@@ -1,0 +1,29 @@
+{
+  "source_checkpoint_sha256": "1bcddb6cd0db8570b5a9280be88555cdad496adaf4bd22659ad4e6731845f888",
+  "tflite_sha256": "b96c98bc40156d711b9ec79848a7e4302e4aa30b05c6f1de2c761d5acddde289",
+  "tflite_bytes": 61976,
+  "ops": [
+    "AVERAGE_POOL_2D",
+    "CONV_2D",
+    "DEPTHWISE_CONV_2D",
+    "FULLY_CONNECTED",
+    "RESHAPE",
+    "SOFTMAX"
+  ],
+  "input_quantization": [
+    0.0908469408750534,
+    24
+  ],
+  "output_quantization": [
+    0.00390625,
+    -128
+  ],
+  "integer_cuts": [
+    190,
+    162
+  ],
+  "calibration_windows": 489,
+  "tensorflow": "2.21.0",
+  "parameters": 33515,
+  "board_tested": false
+}

@@ -1,0 +1,14 @@
+{
+  "name": "domestic_siren_20261201",
+  "labels": {
+    "fire_alarm": 0,
+    "doorbell": 1,
+    "other": 2
+  },
+  "frontend_sha256": "b0cfbccaf11745e46aa07d6b6451ec94d1dc3230faa4de12979ea0416ecc640d",
+  "pipeline_only": false,
+  "calibration_role": "train",
+  "int8_model": "esp32s3/model_int8.tflite",
+  "model_sha256": "1bcddb6cd0db8570b5a9280be88555cdad496adaf4bd22659ad4e6731845f888",
+  "board_tested": false
+}

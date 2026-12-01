@@ -1,0 +1,115 @@
+{
+  "steps": 300,
+  "batch_size": 36,
+  "history": [
+    {
+      "step": 25,
+      "batch_loss": 0.07383666187524796,
+      "batch_accuracy": 0.9722222089767456
+    },
+    {
+      "step": 50,
+      "batch_loss": 0.021557537838816643,
+      "batch_accuracy": 1.0
+    },
+    {
+      "step": 75,
+      "batch_loss": 0.012462152168154716,
+      "batch_accuracy": 1.0
+    },
+    {
+      "step": 100,
+      "batch_loss": 0.017483213916420937,
+      "batch_accuracy": 1.0
+    },
+    {
+      "step": 125,
+      "batch_loss": 0.01735807955265045,
+      "batch_accuracy": 1.0
+    },
+    {
+      "step": 150,
+      "batch_loss": 0.008437614887952805,
+      "batch_accuracy": 1.0
+    },
+    {
+      "step": 175,
+      "batch_loss": 0.0026140862610191107,
+      "batch_accuracy": 1.0
+    },
+    {
+      "step": 200,
+      "batch_loss": 0.0019592985045164824,
+      "batch_accuracy": 1.0
+    },
+    {
+      "step": 225,
+      "batch_loss": 0.0020601172000169754,
+      "batch_accuracy": 1.0
+    },
+    {
+      "step": 250,
+      "batch_loss": 0.003554742317646742,
+      "batch_accuracy": 1.0
+    },
+    {
+      "step": 275,
+      "batch_loss": 0.0017196874832734466,
+      "batch_accuracy": 1.0
+    },
+    {
+      "step": 300,
+      "batch_loss": 0.0008730326662771404,
+      "batch_accuracy": 1.0
+    }
+  ],
+  "warm_start_sha256": "2f58eed947db6fb6d9e59c624f13635ec0a1346c421475500961f9e270c5ad2a",
+  "seed": 20261201,
+  "feature_counts": [
+    {
+      "yt-fire_alarm-08": 279,
+      "yt-fire_alarm-13": 117,
+      "yt-fire_alarm-10": 87
+    },
+    {
+      "gongu-13252139": 36,
+      "kr-db-01": 36,
+      "kr-db-02": 36,
+      "kr-db-04": 36,
+      "kr-db-06": 36,
+      "kr-db-07": 30,
+      "kr-db-08": 36,
+      "kr-db-09": 24,
+      "kr-db-10": 30,
+      "kr-db-11": 36,
+      "kr-db-12": 24,
+      "kr-db-13": 24,
+      "kr-db-15": 18,
+      "kr-user-db-01": 36,
+      "kr-user-db-02": 36,
+      "kr-user-db-03": 36,
+      "kr-user-db-05": 36,
+      "kr-user-db-10": 36,
+      "kr-user-db-08": 36,
+      "kr-user-db-09": 36,
+      "kr-user-db-07": 36,
+      "kr-user-db-06": 36,
+      "kr-db-03": 36,
+      "kr-db-05": 36,
+      "kr-db-14": 12,
+      "kr-user-db-04": 36,
+      "kr-home-db-20261201": 15
+    },
+    {
+      "kr-home-db-20261201": 45,
+      "kr-user-dl-01": 30,
+      "kr-user-dl-02": 141,
+      "kr-user-dl-03": 27,
+      "kr-user-dl-04": 57,
+      "yt-fire_alarm-13": 399,
+      "yt-fire_alarm-07": 54,
+      "synthetic_room": 24
+    }
+  ],
+  "dataset_manifest_sha256": "eafe0a5b230d2c77ceb42fdf17019d5ec846f63eb2f3f524c2fa9597938076bc"
+}
