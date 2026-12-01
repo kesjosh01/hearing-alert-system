@@ -7,7 +7,7 @@ usage() {
 제품 펌웨어 (저장소 루트에서 실행)
   ./tools/flash.sh                         S3와 C6 자동 식별 후 두 보드 플래시
   ./tools/flash.sh s3|c6 [포트]             한 보드만 플래시 (포트 생략 시 자동 검색)
-  HA_S3_MODEL=domestic_overfit_20261119 ./tools/flash.sh   과적합 S3 + C6 플래시
+  HA_S3_MODEL=domestic_overfit_20261119 ./tools/flash.sh   이전 과적합 S3 + C6 플래시
   ./tools/flash.sh --build-only [both|s3|c6]   USB 없이 빌드
   ./tools/flash.sh --monitor s3|c6 포트      플래시 후 로그 열기 (종료 Ctrl+])
 HELP
@@ -41,8 +41,9 @@ set -u
 
 declare -A projects=([s3]=transmitter_s3 [c6]=receiver_c6)
 declare -A ports=()
-s3_model=${HA_S3_MODEL:-native40_r06_v1}
+s3_model=${HA_S3_MODEL:-domestic_siren_20261201}
 case "$s3_model" in
+    domestic_siren_20261201) s3_build=ml_s3_domestic_siren_20261201 ;;
     native40_r06_v1) s3_build=ml_s3 ;;
     domestic_overfit_20261119) s3_build=ml_s3_domestic_overfit ;;
     *) fail "알 수 없는 HA_S3_MODEL: $s3_model" ;;

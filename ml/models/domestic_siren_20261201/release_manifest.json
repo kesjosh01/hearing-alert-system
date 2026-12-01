@@ -1,0 +1,11 @@
+{
+  "files": {
+    "classifier.keras": "1bcddb6cd0db8570b5a9280be88555cdad496adaf4bd22659ad4e6731845f888",
+    "decision_policy.json": "4098321dc64c1da8f58238a447dcb774351fd6001812e9b88320111ef43c7af2",
+    "model_metadata.json": "9447dcd33f9913be53d42551b64a2dd4eaedddc597912d2b303eec02ce72e412",
+    "esp32s3/model_int8.tflite": "b96c98bc40156d711b9ec79848a7e4302e4aa30b05c6f1de2c761d5acddde289",
+    "esp32s3/conversion_report.json": "ab9e09494e490246d31c36b87e8ab3ba4ff7b5d8131bbaa41d2648457cfbb5c7",
+    "training.json": "9b832ec01cafd5f1ca7e32acba016fb915c2b0b56301873b70ae4971a53e1a5a",
+    "evaluation.json": "d0f59f8e56fd651dc599afaff243d50cced8ee676220761bea6901349bee3130"
+  }
+}

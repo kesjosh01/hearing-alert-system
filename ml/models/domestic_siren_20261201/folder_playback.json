@@ -1,0 +1,159 @@
+[
+  {
+    "source": "01",
+    "windows": 29,
+    "previous": [
+      "fire"
+    ],
+    "new": [
+      "fire",
+      "bell"
+    ]
+  },
+  {
+    "source": "02",
+    "windows": 22,
+    "previous": [
+      "fire"
+    ],
+    "new": [
+      "bell"
+    ]
+  },
+  {
+    "source": "03",
+    "windows": 9,
+    "previous": [
+      "fire"
+    ],
+    "new": []
+  },
+  {
+    "source": "04",
+    "windows": 9,
+    "previous": [
+      "fire"
+    ],
+    "new": [
+      "bell"
+    ]
+  },
+  {
+    "source": "05",
+    "windows": 22,
+    "previous": [
+      "fire"
+    ],
+    "new": [
+      "bell"
+    ]
+  },
+  {
+    "source": "06",
+    "windows": 26,
+    "previous": [
+      "fire"
+    ],
+    "new": [
+      "fire"
+    ]
+  },
+  {
+    "source": "07",
+    "windows": 36,
+    "previous": [
+      "fire"
+    ],
+    "new": [
+      "fire"
+    ]
+  },
+  {
+    "source": "08",
+    "windows": 22,
+    "previous": [
+      "fire"
+    ],
+    "new": [
+      "fire"
+    ]
+  },
+  {
+    "source": "09",
+    "windows": 15,
+    "previous": [],
+    "new": []
+  },
+  {
+    "source": "10",
+    "windows": 39,
+    "previous": [],
+    "new": [
+      "fire"
+    ]
+  },
+  {
+    "source": "11",
+    "windows": 31,
+    "previous": [
+      "fire"
+    ],
+    "new": [
+      "fire"
+    ]
+  },
+  {
+    "source": "12",
+    "windows": 18,
+    "previous": [
+      "fire"
+    ],
+    "new": []
+  },
+  {
+    "source": "13",
+    "windows": 193,
+    "previous": [
+      "fire"
+    ],
+    "new": [
+      "fire"
+    ]
+  },
+  {
+    "source": "14",
+    "windows": 122,
+    "previous": [
+      "fire"
+    ],
+    "new": []
+  },
+  {
+    "source": "15",
+    "windows": 32,
+    "previous": [
+      "fire"
+    ],
+    "new": []
+  },
+  {
+    "source": "16",
+    "windows": 110,
+    "previous": [
+      "fire"
+    ],
+    "new": [
+      "bell"
+    ]
+  },
+  {
+    "source": "17",
+    "windows": 26,
+    "previous": [
+      "fire"
+    ],
+    "new": [
+      "bell"
+    ]
+  }
+]

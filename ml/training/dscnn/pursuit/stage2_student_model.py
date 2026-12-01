@@ -1,12 +1,13 @@
 """Native40 six-block DS-CNN with a full-window temporal receptive field."""
 
 
-def build(keras, seed=42):
+def build(keras, seed=42, *, stem_width=32, widths=(32, 48, 64, 96, 128, 128)):
+    if len(widths) != 6 or min(stem_width, *widths) <= 0:
+        raise ValueError("Expected a positive stem and six positive block widths")
     keras.utils.set_random_seed(seed)
     inputs=keras.Input((98,40,1),name='log_mel')
-    x=keras.layers.Conv2D(32,3,strides=2,padding='same',use_bias=False,name='stem_conv')(inputs)
+    x=keras.layers.Conv2D(stem_width,3,strides=2,padding='same',use_bias=False,name='stem_conv')(inputs)
     x=keras.layers.BatchNormalization(name='stem_bn')(x);x=keras.layers.ReLU(name='stem_relu')(x)
-    widths=[32,48,64,96,128,128]
     strides=[(1,1),(2,1),(1,1),(2,2),(1,1),(1,1)]
     for i,(width,stride) in enumerate(zip(widths,strides)):
         # This GPU depthwise implementation requires equal spatial strides.
