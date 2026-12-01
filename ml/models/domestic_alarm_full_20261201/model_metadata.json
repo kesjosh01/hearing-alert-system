@@ -1,0 +1,14 @@
+{
+  "name": "domestic_alarm_full_20261201",
+  "labels": {
+    "fire_alarm": 0,
+    "doorbell": 1,
+    "other": 2
+  },
+  "frontend_sha256": "b0cfbccaf11745e46aa07d6b6451ec94d1dc3230faa4de12979ea0416ecc640d",
+  "pipeline_only": false,
+  "calibration_role": "train",
+  "int8_model": "esp32s3/model_int8.tflite",
+  "model_sha256": "edf2ded1ca83ac30eee28b5603ce729ac8bc12277d10dade84d6d5c02c1e4a80",
+  "board_tested": false
+}

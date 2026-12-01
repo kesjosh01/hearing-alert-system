@@ -1,0 +1,175 @@
+{
+  "steps": 564,
+  "coverage_steps": 164,
+  "balanced_steps": 400,
+  "batch_size": 36,
+  "history": [
+    {
+      "step": 25,
+      "batch_loss": 0.02341368794441223,
+      "batch_accuracy": 1.0
+    },
+    {
+      "step": 50,
+      "batch_loss": 0.022434694692492485,
+      "batch_accuracy": 1.0
+    },
+    {
+      "step": 75,
+      "batch_loss": 0.030342476442456245,
+      "batch_accuracy": 1.0
+    },
+    {
+      "step": 100,
+      "batch_loss": 0.02628098800778389,
+      "batch_accuracy": 1.0
+    },
+    {
+      "step": 125,
+      "batch_loss": 0.030704230070114136,
+      "batch_accuracy": 1.0
+    },
+    {
+      "step": 150,
+      "batch_loss": 0.028759445995092392,
+      "batch_accuracy": 1.0
+    },
+    {
+      "step": 175,
+      "batch_loss": 0.05858933925628662,
+      "batch_accuracy": 0.9722222089767456
+    },
+    {
+      "step": 200,
+      "batch_loss": 0.033386316150426865,
+      "batch_accuracy": 1.0
+    },
+    {
+      "step": 225,
+      "batch_loss": 0.01125631108880043,
+      "batch_accuracy": 1.0
+    },
+    {
+      "step": 250,
+      "batch_loss": 0.014910410158336163,
+      "batch_accuracy": 1.0
+    },
+    {
+      "step": 275,
+      "batch_loss": 0.01572899892926216,
+      "batch_accuracy": 1.0
+    },
+    {
+      "step": 300,
+      "batch_loss": 0.0121068200096488,
+      "batch_accuracy": 1.0
+    },
+    {
+      "step": 325,
+      "batch_loss": 0.02710328809916973,
+      "batch_accuracy": 1.0
+    },
+    {
+      "step": 350,
+      "batch_loss": 0.021099181845784187,
+      "batch_accuracy": 1.0
+    },
+    {
+      "step": 375,
+      "batch_loss": 0.014012598432600498,
+      "batch_accuracy": 1.0
+    },
+    {
+      "step": 400,
+      "batch_loss": 0.031539175659418106,
+      "batch_accuracy": 1.0
+    }
+  ],
+  "fire_bias_reduction": 3.747539008851396,
+  "chime_bias_reduction": 0.6931471805599453,
+  "warm_start_sha256": "1bcddb6cd0db8570b5a9280be88555cdad496adaf4bd22659ad4e6731845f888",
+  "bell_selector_sha256": "2f58eed947db6fb6d9e59c624f13635ec0a1346c421475500961f9e270c5ad2a",
+  "seed": 20261201,
+  "feature_counts": [
+    {
+      "yt-fire_alarm-08": 363,
+      "yt-fire_alarm-13": 165,
+      "yt-fire_alarm-10": 189,
+      "yt-fire_alarm-01": 150,
+      "yt-fire_alarm-02": 135,
+      "yt-fire_alarm-03": 63,
+      "yt-fire_alarm-04": 63,
+      "yt-fire_alarm-05": 135,
+      "yt-fire_alarm-06": 123,
+      "yt-fire_alarm-07": 81,
+      "yt-fire_alarm-09": 93,
+      "yt-fire_alarm-11": 153,
+      "yt-fire_alarm-12": 111,
+      "yt-fire_alarm-14": 735,
+      "yt-fire_alarm-15": 195,
+      "yt-fire_alarm-16": 459,
+      "yt-fire_alarm-17": 99
+    },
+    {
+      "gongu-13252139": 47,
+      "kr-db-01": 45,
+      "kr-db-02": 43,
+      "kr-db-04": 44,
+      "kr-db-06": 46,
+      "kr-db-07": 36,
+      "kr-db-08": 45,
+      "kr-db-09": 30,
+      "kr-db-10": 37,
+      "kr-db-11": 44,
+      "kr-db-12": 29,
+      "kr-db-13": 29,
+      "kr-db-15": 23,
+      "kr-user-db-01": 48,
+      "kr-user-db-02": 48,
+      "kr-user-db-03": 49,
+      "kr-user-db-05": 53,
+      "kr-user-db-10": 45,
+      "kr-user-db-08": 47,
+      "kr-user-db-09": 53,
+      "kr-user-db-07": 43,
+      "kr-user-db-06": 44,
+      "kr-db-03": 43,
+      "kr-db-05": 51,
+      "kr-db-14": 15,
+      "kr-user-db-04": 63,
+      "kr-home-db-20261201": 19
+    },
+    {
+      "gongu-13252139": 1,
+      "kr-db-01": 3,
+      "kr-db-02": 4,
+      "kr-db-04": 7,
+      "kr-db-06": 15,
+      "kr-db-07": 1,
+      "kr-db-12": 1,
+      "kr-db-13": 1,
+      "kr-user-db-01": 3,
+      "kr-user-db-02": 2,
+      "kr-user-db-03": 2,
+      "kr-user-db-05": 3,
+      "kr-user-db-10": 3,
+      "kr-user-db-08": 8,
+      "kr-user-db-09": 2,
+      "kr-user-db-07": 6,
+      "kr-user-db-06": 19,
+      "kr-db-03": 6,
+      "kr-db-05": 2,
+      "kr-db-14": 1,
+      "kr-user-db-04": 10,
+      "kr-home-db-20261201": 45,
+      "kr-user-dl-01": 105,
+      "kr-user-dl-02": 444,
+      "kr-user-dl-03": 102,
+      "kr-user-dl-04": 189,
+      "yt-fire_alarm-13": 399,
+      "yt-fire_alarm-07": 54,
+      "synthetic_room": 24
+    }
+  ],
+  "dataset_manifest_sha256": "52cb2bf4763f928bbf20467b52d810688674fccda3fb4df04c80ff496e90e07a"
+}

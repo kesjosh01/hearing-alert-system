@@ -1,0 +1,625 @@
+{
+  "previous_bundle": "domestic_siren_20261201",
+  "candidate_bundle": "domestic_alarm_full_20261201",
+  "tflite_sha256": {
+    "previous": "b96c98bc40156d711b9ec79848a7e4302e4aa30b05c6f1de2c761d5acddde289",
+    "candidate": "4f7f97d1eacfdc4a05afdc8b5b3179fea3c8aefb9fae15e81a38848016eb734b"
+  },
+  "denominators": {
+    "bell_original": 27,
+    "other_fit": 7,
+    "alarm_interval": 27,
+    "other_control": 2,
+    "alarm_original": 17
+  },
+  "previous": {
+    "fire": 6,
+    "bell": 5,
+    "both": 1,
+    "none": 5,
+    "bell_only": 27,
+    "controls_false": 1,
+    "fit_other_false": 0,
+    "control_fire_false": 0
+  },
+  "candidate": {
+    "fire": 17,
+    "bell": 0,
+    "both": 0,
+    "none": 0,
+    "bell_only": 27,
+    "controls_false": 0,
+    "fit_other_false": 0,
+    "control_fire_false": 0
+  },
+  "sources_with_correct_annotated_interval": [
+    "01",
+    "02",
+    "03",
+    "04",
+    "05",
+    "06",
+    "07",
+    "08",
+    "09",
+    "10",
+    "11",
+    "12",
+    "13",
+    "14",
+    "15",
+    "16",
+    "17"
+  ],
+  "criteria": {
+    "more_fire_only": true,
+    "retains_previous_target_alarms": true,
+    "doorbell_retained": true,
+    "no_extra_fit_other_false": true,
+    "no_extra_control_false": true,
+    "no_extra_control_fire": true
+  },
+  "promote": true,
+  "files": [
+    {
+      "kind": "alarm_original",
+      "id": "01",
+      "windows": 29,
+      "previous": "both",
+      "candidate": "fire"
+    },
+    {
+      "kind": "alarm_original",
+      "id": "02",
+      "windows": 22,
+      "previous": "bell",
+      "candidate": "fire"
+    },
+    {
+      "kind": "alarm_original",
+      "id": "03",
+      "windows": 9,
+      "previous": "none",
+      "candidate": "fire"
+    },
+    {
+      "kind": "alarm_original",
+      "id": "04",
+      "windows": 9,
+      "previous": "bell",
+      "candidate": "fire"
+    },
+    {
+      "kind": "alarm_original",
+      "id": "05",
+      "windows": 22,
+      "previous": "bell",
+      "candidate": "fire"
+    },
+    {
+      "kind": "alarm_original",
+      "id": "06",
+      "windows": 26,
+      "previous": "fire",
+      "candidate": "fire"
+    },
+    {
+      "kind": "alarm_original",
+      "id": "07",
+      "windows": 36,
+      "previous": "fire",
+      "candidate": "fire"
+    },
+    {
+      "kind": "alarm_original",
+      "id": "08",
+      "windows": 22,
+      "previous": "fire",
+      "candidate": "fire"
+    },
+    {
+      "kind": "alarm_original",
+      "id": "09",
+      "windows": 15,
+      "previous": "none",
+      "candidate": "fire"
+    },
+    {
+      "kind": "alarm_original",
+      "id": "10",
+      "windows": 39,
+      "previous": "fire",
+      "candidate": "fire"
+    },
+    {
+      "kind": "alarm_original",
+      "id": "11",
+      "windows": 31,
+      "previous": "fire",
+      "candidate": "fire"
+    },
+    {
+      "kind": "alarm_original",
+      "id": "12",
+      "windows": 18,
+      "previous": "none",
+      "candidate": "fire"
+    },
+    {
+      "kind": "alarm_original",
+      "id": "13",
+      "windows": 193,
+      "previous": "fire",
+      "candidate": "fire"
+    },
+    {
+      "kind": "alarm_original",
+      "id": "14",
+      "windows": 122,
+      "previous": "none",
+      "candidate": "fire"
+    },
+    {
+      "kind": "alarm_original",
+      "id": "15",
+      "windows": 32,
+      "previous": "none",
+      "candidate": "fire"
+    },
+    {
+      "kind": "alarm_original",
+      "id": "16",
+      "windows": 110,
+      "previous": "bell",
+      "candidate": "fire"
+    },
+    {
+      "kind": "alarm_original",
+      "id": "17",
+      "windows": 26,
+      "previous": "bell",
+      "candidate": "fire"
+    },
+    {
+      "kind": "bell_original",
+      "id": "gongu-13252139",
+      "windows": 12,
+      "previous": "bell",
+      "candidate": "bell"
+    },
+    {
+      "kind": "bell_original",
+      "id": "kr-db-01",
+      "windows": 12,
+      "previous": "bell",
+      "candidate": "bell"
+    },
+    {
+      "kind": "bell_original",
+      "id": "kr-db-02",
+      "windows": 11,
+      "previous": "bell",
+      "candidate": "bell"
+    },
+    {
+      "kind": "bell_original",
+      "id": "kr-db-04",
+      "windows": 15,
+      "previous": "bell",
+      "candidate": "bell"
+    },
+    {
+      "kind": "bell_original",
+      "id": "kr-db-06",
+      "windows": 25,
+      "previous": "bell",
+      "candidate": "bell"
+    },
+    {
+      "kind": "bell_original",
+      "id": "kr-db-07",
+      "windows": 7,
+      "previous": "bell",
+      "candidate": "bell"
+    },
+    {
+      "kind": "bell_original",
+      "id": "kr-db-08",
+      "windows": 9,
+      "previous": "bell",
+      "candidate": "bell"
+    },
+    {
+      "kind": "bell_original",
+      "id": "kr-db-09",
+      "windows": 6,
+      "previous": "bell",
+      "candidate": "bell"
+    },
+    {
+      "kind": "bell_original",
+      "id": "kr-db-10",
+      "windows": 7,
+      "previous": "bell",
+      "candidate": "bell"
+    },
+    {
+      "kind": "bell_original",
+      "id": "kr-db-11",
+      "windows": 8,
+      "previous": "bell",
+      "candidate": "bell"
+    },
+    {
+      "kind": "bell_original",
+      "id": "kr-db-12",
+      "windows": 6,
+      "previous": "bell",
+      "candidate": "bell"
+    },
+    {
+      "kind": "bell_original",
+      "id": "kr-db-13",
+      "windows": 6,
+      "previous": "bell",
+      "candidate": "bell"
+    },
+    {
+      "kind": "bell_original",
+      "id": "kr-db-15",
+      "windows": 5,
+      "previous": "bell",
+      "candidate": "bell"
+    },
+    {
+      "kind": "bell_original",
+      "id": "kr-user-db-01",
+      "windows": 15,
+      "previous": "bell",
+      "candidate": "bell"
+    },
+    {
+      "kind": "bell_original",
+      "id": "kr-user-db-02",
+      "windows": 14,
+      "previous": "bell",
+      "candidate": "bell"
+    },
+    {
+      "kind": "bell_original",
+      "id": "kr-user-db-03",
+      "windows": 15,
+      "previous": "bell",
+      "candidate": "bell"
+    },
+    {
+      "kind": "bell_original",
+      "id": "kr-user-db-05",
+      "windows": 20,
+      "previous": "bell",
+      "candidate": "bell"
+    },
+    {
+      "kind": "bell_original",
+      "id": "kr-user-db-10",
+      "windows": 12,
+      "previous": "bell",
+      "candidate": "bell"
+    },
+    {
+      "kind": "bell_original",
+      "id": "kr-user-db-08",
+      "windows": 19,
+      "previous": "bell",
+      "candidate": "bell"
+    },
+    {
+      "kind": "bell_original",
+      "id": "kr-user-db-09",
+      "windows": 19,
+      "previous": "bell",
+      "candidate": "bell"
+    },
+    {
+      "kind": "bell_original",
+      "id": "kr-user-db-07",
+      "windows": 13,
+      "previous": "bell",
+      "candidate": "bell"
+    },
+    {
+      "kind": "bell_original",
+      "id": "kr-user-db-06",
+      "windows": 27,
+      "previous": "bell",
+      "candidate": "bell"
+    },
+    {
+      "kind": "bell_original",
+      "id": "kr-db-03",
+      "windows": 13,
+      "previous": "bell",
+      "candidate": "bell"
+    },
+    {
+      "kind": "bell_original",
+      "id": "kr-db-05",
+      "windows": 17,
+      "previous": "bell",
+      "candidate": "bell"
+    },
+    {
+      "kind": "bell_original",
+      "id": "kr-db-14",
+      "windows": 4,
+      "previous": "bell",
+      "candidate": "bell"
+    },
+    {
+      "kind": "bell_original",
+      "id": "kr-user-db-04",
+      "windows": 37,
+      "previous": "bell",
+      "candidate": "bell"
+    },
+    {
+      "kind": "bell_original",
+      "id": "kr-home-db-20261201",
+      "windows": 24,
+      "previous": "bell",
+      "candidate": "bell"
+    },
+    {
+      "kind": "other_fit",
+      "id": "kr-home-background",
+      "windows": 18,
+      "previous": "none",
+      "candidate": "none"
+    },
+    {
+      "kind": "other_fit",
+      "id": "kr-user-dl-01",
+      "windows": 13,
+      "previous": "none",
+      "candidate": "none"
+    },
+    {
+      "kind": "other_fit",
+      "id": "kr-user-dl-02",
+      "windows": 50,
+      "previous": "none",
+      "candidate": "none"
+    },
+    {
+      "kind": "other_fit",
+      "id": "kr-user-dl-03",
+      "windows": 12,
+      "previous": "none",
+      "candidate": "none"
+    },
+    {
+      "kind": "other_fit",
+      "id": "kr-user-dl-04",
+      "windows": 22,
+      "previous": "none",
+      "candidate": "none"
+    },
+    {
+      "kind": "other_control",
+      "id": "kr-user-dl-05",
+      "windows": 24,
+      "previous": "none",
+      "candidate": "none"
+    },
+    {
+      "kind": "other_control",
+      "id": "kr-user-dl-07",
+      "windows": 52,
+      "previous": "bell",
+      "candidate": "none"
+    },
+    {
+      "kind": "other_fit",
+      "id": "announcement-13",
+      "windows": 136,
+      "previous": "none",
+      "candidate": "none"
+    },
+    {
+      "kind": "other_fit",
+      "id": "announcement-07",
+      "windows": 21,
+      "previous": "none",
+      "candidate": "none"
+    },
+    {
+      "kind": "alarm_interval",
+      "id": "fire_01_r01",
+      "windows": 12,
+      "previous": "both",
+      "candidate": "fire"
+    },
+    {
+      "kind": "alarm_interval",
+      "id": "fire_01_r02",
+      "windows": 2,
+      "previous": "none",
+      "candidate": "none"
+    },
+    {
+      "kind": "alarm_interval",
+      "id": "fire_01_r03",
+      "windows": 6,
+      "previous": "bell",
+      "candidate": "fire"
+    },
+    {
+      "kind": "alarm_interval",
+      "id": "fire_02_r01",
+      "windows": 21,
+      "previous": "bell",
+      "candidate": "fire"
+    },
+    {
+      "kind": "alarm_interval",
+      "id": "fire_03_r01",
+      "windows": 9,
+      "previous": "none",
+      "candidate": "fire"
+    },
+    {
+      "kind": "alarm_interval",
+      "id": "fire_04_r01",
+      "windows": 9,
+      "previous": "bell",
+      "candidate": "fire"
+    },
+    {
+      "kind": "alarm_interval",
+      "id": "fire_05_r01",
+      "windows": 21,
+      "previous": "bell",
+      "candidate": "fire"
+    },
+    {
+      "kind": "alarm_interval",
+      "id": "fire_06_r01",
+      "windows": 19,
+      "previous": "fire",
+      "candidate": "fire"
+    },
+    {
+      "kind": "alarm_interval",
+      "id": "fire_07_r01",
+      "windows": 12,
+      "previous": "fire",
+      "candidate": "fire"
+    },
+    {
+      "kind": "alarm_interval",
+      "id": "fire_08_r01",
+      "windows": 21,
+      "previous": "fire",
+      "candidate": "fire"
+    },
+    {
+      "kind": "alarm_interval",
+      "id": "fire_09_r01",
+      "windows": 14,
+      "previous": "none",
+      "candidate": "fire"
+    },
+    {
+      "kind": "alarm_interval",
+      "id": "fire_10_r01",
+      "windows": 24,
+      "previous": "fire",
+      "candidate": "fire"
+    },
+    {
+      "kind": "alarm_interval",
+      "id": "fire_11_r01",
+      "windows": 3,
+      "previous": "none",
+      "candidate": "fire"
+    },
+    {
+      "kind": "alarm_interval",
+      "id": "fire_11_r02",
+      "windows": 4,
+      "previous": "none",
+      "candidate": "fire"
+    },
+    {
+      "kind": "alarm_interval",
+      "id": "fire_11_r03",
+      "windows": 13,
+      "previous": "fire",
+      "candidate": "fire"
+    },
+    {
+      "kind": "alarm_interval",
+      "id": "fire_12_r01",
+      "windows": 17,
+      "previous": "none",
+      "candidate": "fire"
+    },
+    {
+      "kind": "alarm_interval",
+      "id": "fire_13_r01",
+      "windows": 13,
+      "previous": "fire",
+      "candidate": "fire"
+    },
+    {
+      "kind": "alarm_interval",
+      "id": "fire_14_r01",
+      "windows": 121,
+      "previous": "none",
+      "candidate": "fire"
+    },
+    {
+      "kind": "alarm_interval",
+      "id": "fire_15_r01",
+      "windows": 31,
+      "previous": "none",
+      "candidate": "fire"
+    },
+    {
+      "kind": "alarm_interval",
+      "id": "fire_16_r01",
+      "windows": 12,
+      "previous": "both",
+      "candidate": "fire"
+    },
+    {
+      "kind": "alarm_interval",
+      "id": "fire_16_r02",
+      "windows": 8,
+      "previous": "none",
+      "candidate": "fire"
+    },
+    {
+      "kind": "alarm_interval",
+      "id": "fire_16_r03",
+      "windows": 5,
+      "previous": "none",
+      "candidate": "fire"
+    },
+    {
+      "kind": "alarm_interval",
+      "id": "fire_16_r04",
+      "windows": 4,
+      "previous": "none",
+      "candidate": "none"
+    },
+    {
+      "kind": "alarm_interval",
+      "id": "fire_16_r05",
+      "windows": 4,
+      "previous": "none",
+      "candidate": "none"
+    },
+    {
+      "kind": "alarm_interval",
+      "id": "fire_16_r06",
+      "windows": 12,
+      "previous": "none",
+      "candidate": "fire"
+    },
+    {
+      "kind": "alarm_interval",
+      "id": "fire_16_r07",
+      "windows": 14,
+      "previous": "bell",
+      "candidate": "fire"
+    },
+    {
+      "kind": "alarm_interval",
+      "id": "fire_17_r01",
+      "windows": 15,
+      "previous": "bell",
+      "candidate": "fire"
+    }
+  ]
+}
