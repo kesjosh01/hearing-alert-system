@@ -18,7 +18,7 @@ from dscnn_baseline.export import interpreter_for,predict_int8
 from dscnn_baseline import decisions
 from dscnn_baseline.playback import frames, presence
 
-DEFAULT_BUNDLE = ROOT.parents[1] / "models/domestic_siren_20261201"
+DEFAULT_BUNDLE = ROOT.parents[1] / "models/domestic_alarm_full_20261201"
 
 
 def predict(bundle,audio,backend="int8"):

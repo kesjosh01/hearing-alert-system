@@ -41,8 +41,9 @@ set -u
 
 declare -A projects=([s3]=transmitter_s3 [c6]=receiver_c6)
 declare -A ports=()
-s3_model=${HA_S3_MODEL:-domestic_siren_20261201}
+s3_model=${HA_S3_MODEL:-domestic_alarm_full_20261201}
 case "$s3_model" in
+    domestic_alarm_full_20261201) s3_build=ml_s3_domestic_alarm_full_20261201 ;;
     domestic_siren_20261201) s3_build=ml_s3_domestic_siren_20261201 ;;
     native40_r06_v1) s3_build=ml_s3 ;;
     domestic_overfit_20261119) s3_build=ml_s3_domestic_overfit ;;
