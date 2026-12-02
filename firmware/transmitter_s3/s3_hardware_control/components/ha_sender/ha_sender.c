@@ -56,6 +56,9 @@ static ha_local_alert_hook_t s_local_hook;
 static void *s_local_ctx;
 static ha_time_provider_t s_time_provider;
 static void *s_time_ctx;
+static ha_link_cb_t s_link_cb;
+static void *s_link_ctx;
+static volatile bool s_link_cb_new; /* deliver the current state to a new callback */
 
 static int64_t now_ms(void) { return esp_timer_get_time() / 1000; }
 
@@ -147,6 +150,12 @@ void ha_sender_set_status_callback(ha_sender_status_cb_t cb, void *ctx) {
 void ha_sender_set_local_alert_hook(ha_local_alert_hook_t hook, void *ctx) {
     s_local_ctx = ctx;
     s_local_hook = hook;
+}
+
+void ha_sender_set_link_callback(ha_link_cb_t cb, void *ctx) {
+    s_link_ctx = ctx;
+    s_link_cb = cb;
+    s_link_cb_new = true;
 }
 
 void ha_sender_set_time_provider(ha_time_provider_t provider, void *ctx) {
@@ -253,7 +262,18 @@ static void deliver_reports(void) {
     }
 }
 
-static void handle_datagram(const uint8_t *buf, int n, const struct sockaddr_in *from) {
+/* Every registered HELLO is answered so the receiver can tell "S3 app alive"
+ * from "Wi-Fi associated" (2026-12-02). Sent outside the lock. */
+static void send_hello_ack(int fd, const struct sockaddr_in *to, uint32_t s3_session,
+                           uint32_t rx_session) {
+    ha_v1_frame_t f = {HA_MSG_HELLO_ACK, s3_session, 0, rx_session};
+    uint8_t out[HA_V1_LEN];
+    ha_v1_encode(&f, out);
+    if (sendto(fd, out, sizeof(out), 0, (const struct sockaddr *)to, sizeof(*to)) != sizeof(out))
+        ESP_LOGW(TAG, "HELLO_ACK sendto failed errno=%d", errno);
+}
+
+static void handle_datagram(int fd, const uint8_t *buf, int n, const struct sockaddr_in *from) {
     ha_v1_frame_t f;
     ha_decode_result_t dr = ha_v1_decode(buf, (size_t)n, &f);
     if (dr != HA_DEC_OK) {
@@ -268,7 +288,9 @@ static void handle_datagram(const uint8_t *buf, int n, const struct sockaddr_in 
     case HA_MSG_HELLO: {
         ha_hello_result_t hr = ha_tx_on_hello(&s_tx, &f, ip, port, now);
         uint32_t queued = s_tx.count;
+        uint32_t session = s_tx.session;
         xSemaphoreGive(s_lock);
+        if (hr != HA_HELLO_INVALID) send_hello_ack(fd, from, session, f.session);
         if (hr != HA_HELLO_REFRESH && hr != HA_HELLO_INVALID)
             ESP_LOGI(TAG, "receiver registered (%s) c3_session=%" PRIu32 " queued=%" PRIu32,
                      ha_hello_result_name(hr), f.session, queued);
@@ -336,6 +358,7 @@ static void sender_task(void *arg) {
     int fd = (int)(intptr_t)arg;
     int64_t time_next_at = 0;
     bool was_registered = false;
+    bool was_linked = false;
     for (;;) {
         net_evt_t ne;
         while (xQueueReceive(s_net_q, &ne, 0) == pdTRUE) {
@@ -354,7 +377,7 @@ static void sender_task(void *arg) {
         struct sockaddr_in from = {0};
         socklen_t from_len = sizeof(from);
         int n = recvfrom(fd, buf, sizeof(buf), 0, (struct sockaddr *)&from, &from_len);
-        if (n > 0) handle_datagram(buf, n, &from);
+        if (n > 0) handle_datagram(fd, buf, n, &from);
         else if (n < 0 && errno != EAGAIN && errno != EWOULDBLOCK)
             ESP_LOGW(TAG, "recvfrom errno=%d", errno);
 
@@ -365,8 +388,18 @@ static void sender_task(void *arg) {
         struct sockaddr_in to = {.sin_family = AF_INET, .sin_port = s_tx.peer.port,
                                  .sin_addr.s_addr = s_tx.peer.ip};
         bool registered = s_tx.peer.registered && s_tx.peer.associated;
+        bool linked = registered && !s_tx.peer.stale;
         int64_t due = ha_tx_ms_until_due(&s_tx, now);
         xSemaphoreGive(s_lock);
+
+        if (linked != was_linked || s_link_cb_new) {
+            if (linked != was_linked)
+                ESP_LOGI(TAG, "LINK %s", linked ? "UP (receiver answered)" : "DOWN");
+            was_linked = linked;
+            s_link_cb_new = false;
+            ha_link_cb_t cb = s_link_cb;
+            if (cb) cb(linked, s_link_ctx);
+        }
 
         if (a.peer_went_stale)
             ESP_LOGW(TAG, "receiver heartbeat expired; keeping peer and queue, retrying");

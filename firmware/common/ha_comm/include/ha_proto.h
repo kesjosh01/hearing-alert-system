@@ -42,6 +42,8 @@ typedef enum {
     HA_MSG_ACK = 3,         /* C3 -> S3: copy of the accepted EVENT's three fields */
     HA_MSG_PM_STATS = 4,    /* C3 -> S3: seq=light-sleep successes, value=rejects */
     HA_MSG_POWER_STATE = 5, /* C3 -> S3: seq=auto light-sleep 0/1, value=MIN_MODEM(1) */
+    HA_MSG_HELLO_ACK = 6,   /* S3 -> C3 (2026-12-02): session=S3 session, seq=0,
+                               value=the C3 session of the HELLO it answers */
 } ha_msg_type_t;
 
 /* v2 message types (byte 3). Kept in a separate number range from v1. */
@@ -107,6 +109,8 @@ ha_decode_result_t ha_time_sync_decode(const uint8_t *buf, size_t len, ha_time_s
 /* Field rules from docs/communication/README.md section 3. */
 bool ha_v1_hello_fields_valid(const ha_v1_frame_t *f);  /* seq==0 && value==0 */
 bool ha_v1_event_fields_valid(const ha_v1_frame_t *f);  /* seq!=0 (id checked separately) */
+/* HELLO_ACK answering this receiver boot: seq==0 && value==rx_session. */
+bool ha_v1_hello_ack_fields_valid(const ha_v1_frame_t *f, uint32_t rx_session);
 
 void ha_put_u16(uint8_t *p, uint16_t v);
 void ha_put_u32(uint8_t *p, uint32_t v);

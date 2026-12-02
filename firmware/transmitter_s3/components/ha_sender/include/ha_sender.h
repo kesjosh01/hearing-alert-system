@@ -72,6 +72,14 @@ void ha_sender_set_local_alert_hook(ha_local_alert_hook_t hook, void *ctx);
 typedef bool (*ha_time_provider_t)(void *ctx, int64_t *utc_ms, uint32_t *accuracy_ms);
 void ha_sender_set_time_provider(ha_time_provider_t provider, void *ctx);
 
+/* Receiver link state (2026-12-02): true while the receiver is registered by
+ * HELLO, Wi-Fi associated and not stale (= EVENTs can be delivered now).
+ * Called from the sender task on every change (and once with the initial
+ * "false" right after the callback is set while nothing is connected);
+ * must return quickly and must not block. Used for the S3's own link light. */
+typedef void (*ha_link_cb_t)(bool linked, void *ctx);
+void ha_sender_set_link_callback(ha_link_cb_t cb, void *ctx);
+
 typedef struct {
     ha_tx_stats_t tx;
     uint32_t queued;

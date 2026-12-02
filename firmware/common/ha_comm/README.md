@@ -9,6 +9,7 @@ ESP32-S3 송신부(`firmware/transmitter_s3/`)와 XIAO ESP32-C6 수신부(`firmw
 | `include/ha_tx.h`, `src/ha_tx.c` | S3 대기열, stop-and-wait 재전송·backoff, ACK 세 필드 검증, 단일 수신기 등록 상태 |
 | `include/ha_rx.h`, `src/ha_rx.c` | C3 EVENT 검증, 중복·충돌 판정, “접수 성공 → 기록 → ACK” 계약 |
 | `include/ha_rx_pending.h`, `src/ha_rx_pending.c` | 수신부 "접수했지만 아직 화면에 안 뜬" 이벤트 표. 화면 전송 후 ACK 계약(2026-11-17)에서 그 사이 재전송에 ACK하지 않게 하고, 화면 감시에 가장 오래 기다린 항목을 알려 줌 |
+| `include/ha_link.h`, `src/ha_link.c` | 수신부 본체 연결 감시(2026-12-02): Wi-Fi + S3 응답으로 UP/DOWN 판정, Wi-Fi 짧은 끊김 허용, 응답 없을 때 재접속·제한된 재시작 요청 |
 | `include/ha_time.h`, `src/ha_time.c` | C3 시각 상태(미동기화/동기화/오래됨), 경과 시간·불확실성 계산 |
 | `include/ha_config.h`, `Kconfig` | SSID·포트·비콘/DTIM·타이밍·큐 크기 등 공동 설정. 펌웨어는 Kconfig, 호스트 시험은 같은 기본값 사용 |
 | `test/host/` | 호스트 단위 시험 (`run_tests.sh`) |
