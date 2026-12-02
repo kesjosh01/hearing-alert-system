@@ -140,7 +140,7 @@ Ubuntu의 ESP-IDF v5.5.5를 사용합니다. `firmware/transmitter_s3/`와 `firm
 - 커밋 (commit): 현재 변경사항을 Git 이력으로 기록하는 과정입니다.
 - 푸시 (push): 커밋을 GitHub 원격 저장소에 업로드하는 과정입니다.
 
-두 보드를 USB로 연결한 뒤 저장소 루트에서 `./tools/flash.sh`를 실행하면 S3·C6 제품 펌웨어를 빌드하고 플래시합니다. [VS Code 실행 방법과 실기기 확인 절차](firmware/README.md#제품-보드-플래시) 전체 구조는 [시스템 구조](docs/architecture/README.md)에 정리했습니다. 커밋·푸시는 별도 요청 시 수행합니다.
+두 보드를 USB로 연결한 뒤 저장소 루트에서 `./tools/flash.sh`를 실행하면 칩을 읽어 S3에는 하드웨어 제어(LED) + 소리 감지 + 통신 펌웨어(`s3_hardware_control`), C6에는 수신부 펌웨어를 빌드해 플래시합니다. [VS Code 실행 방법과 실기기 확인 절차](firmware/README.md#제품-보드-플래시) 전체 구조는 [시스템 구조](docs/architecture/README.md)에 정리했습니다. 커밋·푸시는 별도 요청 시 수행합니다.
 
 ## 9. 현재 진행 상태
 

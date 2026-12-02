@@ -20,7 +20,8 @@ C6 연결 단계에서 확인된 코드 결함은 없었다. 호스트 시험과
 3. **C6:** 연결되면 "본체와 연결되었습니다"를 3초 띄운다. 끊기면 "본체와 연결이 끊겼습니다"를, 부팅 뒤 못 찾으면 "본체를 찾을 수 없습니다"를 띄우고, 연결이 돌아오거나 버튼을 누를 때까지 유지한다. 끊길 때는 짧은 진동 2회를 준다. 미연결 중에는 HELLO를 2초마다 보낸다. Wi-Fi 재접속에 backoff(최대 10초)를 넣었다. 시각·날짜는 이 화면에 넣지 않는다.
 4. **S3:** HELLO마다 HELLO_ACK로 답하고, `ha_sender_set_link_callback()`과 `LINK UP/DOWN` 로그를 추가했다. LED 빌드(`s3_hardware_control`)는 연결 시 흰색 3번 깜빡임, 미연결 평상시는 호박색, 연결 평상시는 초록으로 표시한다. 파랑은 초인종 표시와 겹쳐서 쓰지 않았다. 제품 `transmitter_s3`에는 LED 드라이버가 없어 로그만 남긴다.
 5. **평상시 화면:** 시계·날짜를 빼고 배터리 링과 큰 숫자 %만 표시한다(사용자 요청, 제품에 시각 출처 없음). 배터리를 측정하지 않는 기본 설정에서는 회색 "--%"가 보인다. 시계 관련 함수·옵션·날짜 글꼴을 삭제했다.
-6. **시험 도구:** `HA_C6_USB_LOG=1 ./tools/flash.sh c6`는 USB가 연결된 동안만 C6 Light-sleep을 막는 시험용 빌드다(`firmware/receiver_c6/sdkconfig.usb_log`).
+6. **플래시 도구:** `./tools/flash.sh`가 S3에 `s3_hardware_control`(LED + 소리 감지 + 통신)을 올린다. LED 없는 제품 프로젝트는 `HA_S3_PROJECT=product`로 고른다. `flash.sh --build-only s3`로 하드웨어 제어 빌드가 끝까지 되는 것을 확인했다.
+7. **시험 도구:** `HA_C6_USB_LOG=1 ./tools/flash.sh c6`는 USB가 연결된 동안만 C6 Light-sleep을 막는 시험용 빌드다(`firmware/receiver_c6/sdkconfig.usb_log`).
 
 ## 보드 없이 확인한 것
 
@@ -36,7 +37,7 @@ S3 빌드는 이 작업 환경에서 Espressif 컴포넌트 레지스트리 접�
 
 ## 실기기 확인 절차 (미수행)
 
-1. S3 LED 빌드 또는 제품 빌드, C6 시험용 빌드를 올린다.
+1. S3에는 LED 빌드(`s3_hardware_control`, `flash.sh` 기본), C6에는 시험용 빌드를 올린다. 도구가 칩을 읽어 보드를 구분한다.
 
    ```bash
    ./tools/flash.sh s3

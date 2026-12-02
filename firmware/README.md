@@ -14,13 +14,20 @@ S3와 C6를 데이터 USB 케이블로 연결하고 저장소 루트에서 실�
 ./tools/flash.sh
 ```
 
+| 보드 | 올라가는 프로젝트 (2026-12-02부터) |
+| --- | --- |
+| S3 | [`transmitter_s3/s3_hardware_control`](transmitter_s3/s3_hardware_control/README.md): WS2812B LED 제어 + 소리 감지 + 통신(`ha_sender`, 제품과 같은 프로토콜). 하드웨어 제어는 이 프로젝트에서 따로 관리합니다 |
+| C6 | [`receiver_c6`](receiver_c6/README.md) |
+
+LED 없는 제품 송신부 [`transmitter_s3`](transmitter_s3/README.md)를 올릴 때는 `HA_S3_PROJECT=product ./tools/flash.sh s3`를 실행합니다. 두 S3 프로젝트는 빌드 디렉터리가 따로 생깁니다(`build/ml_s3hw_*`, `build/ml_s3_*`).
+
 VS Code에서는 **터미널 → 작업 실행 → 제품 펌웨어 플래시**에서 `both`, `s3`, `c6` 중 하나를 선택합니다. 터미널에서도 `./tools/flash.sh s3` 또는 `./tools/flash.sh c6`로 한 대씩 올릴 수 있습니다.
 
-도구는 ESP-IDF 환경을 불러오고 USB로 실제 칩을 확인합니다. 선택한 제품 펌웨어를 모두 빌드한 뒤 부트로더·파티션 표·앱을 해당 보드에 기록합니다. 두 대를 선택했는데 하나만 연결되어 있으면 쓰기 전에 중단합니다. 같은 칩이 여러 대이거나 별도 USB-UART 어댑터를 쓰면 `./tools/flash.sh s3 /dev/ttyUSB0`처럼 포트를 지정합니다. 칩 식별 과정에서 검색 대상 보드가 재시작될 수 있으므로 열려 있는 시리얼 모니터는 먼저 종료합니다.
+도구는 ESP-IDF 환경을 불러오고 USB로 실제 칩을 읽어 S3와 C6를 자동으로 구분합니다. 포트 순서나 꽂은 순서와 관계없이 맞는 펌웨어가 맞는 보드에 들어갑니다. 선택한 펌웨어를 모두 빌드한 뒤 부트로더·파티션 표·앱을 해당 보드에 기록합니다. 두 대를 선택했는데 하나만 연결되어 있으면 쓰기 전에 중단합니다. 같은 칩이 여러 대이거나 별도 USB-UART 어댑터를 쓰면 `./tools/flash.sh s3 /dev/ttyUSB0`처럼 포트를 지정합니다. 칩 식별 과정에서 검색 대상 보드가 재시작될 수 있으므로 열려 있는 시리얼 모니터는 먼저 종료합니다.
 
 C6는 부팅 15초 뒤 자동 Light-sleep에 들어가고, 그 뒤로 USB 로그가 멈춥니다(C6 USB Serial/JTAG의 제약). PC로 C6 로그를 계속 보며 시험할 때는 `HA_C6_USB_LOG=1 ./tools/flash.sh c6`로 시험용 C6를 올립니다. 이 빌드는 USB가 연결된 동안만 절전을 막고, 빌드 결과는 `build/ml_c6_usb_log`에 따로 생성됩니다.
 
-기본 SDK 경로는 `~/esp/esp-idf`입니다. 다른 위치에 설치했다면 `IDF_PATH`를 지정합니다. USB 없이 빌드만 확인하려면 `./tools/flash.sh --build-only`를 실행합니다. 결과는 `build/ml_s3`와 `build/ml_c6`에 생성됩니다.
+기본 SDK 경로는 `~/esp/esp-idf`입니다. 다른 위치에 설치했다면 `IDF_PATH`를 지정합니다. USB 없이 빌드만 확인하려면 `./tools/flash.sh --build-only`를 실행합니다. 결과는 `build/ml_s3hw_<모델>`과 `build/ml_c6`에 생성됩니다.
 
 ## 플래시 후 실기기 확인
 

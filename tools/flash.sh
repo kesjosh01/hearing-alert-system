@@ -1,12 +1,18 @@
 #!/usr/bin/env bash
-# Build and flash the product firmware using the workspace's ESP-IDF projects.
+# Build and flash both boards using the workspace's ESP-IDF projects.
+# The connected chips are identified with esptool (S3 or C6), so the right
+# image always goes to the right board. Since 2026-12-02 the S3 gets
+# s3_hardware_control (WS2812B LED + sound detection + the same ha_sender
+# radio protocol); HA_S3_PROJECT=product selects the LED-less transmitter_s3.
 set -eo pipefail
 
 usage() {
     cat <<'HELP'
-제품 펌웨어 (저장소 루트에서 실행)
+제품 펌웨어 (저장소 루트에서 실행). USB의 칩을 읽어 S3·C6를 자동 구분합니다.
   ./tools/flash.sh                         S3와 C6 자동 식별 후 두 보드 플래시
   ./tools/flash.sh s3|c6 [포트]             한 보드만 플래시 (포트 생략 시 자동 검색)
+    S3에는 s3_hardware_control(LED 제어 + 소리 감지 + 통신)을 올립니다.
+  HA_S3_PROJECT=product ./tools/flash.sh s3   LED 없는 제품 송신부(transmitter_s3)
   HA_S3_MODEL=domestic_overfit_20261119 ./tools/flash.sh   이전 과적합 S3 + C6 플래시
   HA_C6_USB_LOG=1 ./tools/flash.sh c6     USB 연결 중 C6 로그가 끊기지 않는 시험용 C6
   ./tools/flash.sh --build-only [both|s3|c6]   USB 없이 빌드
@@ -40,16 +46,24 @@ sdk=${IDF_PATH:-"$HOME/esp/esp-idf"}
 source "$sdk/export.sh" >/dev/null
 set -u
 
-declare -A projects=([s3]=transmitter_s3 [c6]=receiver_c6)
+declare -A projects=([s3]=transmitter_s3/s3_hardware_control [c6]=receiver_c6)
 declare -A ports=()
+s3_project=${HA_S3_PROJECT:-hardware}
+case "$s3_project" in
+    hardware) s3_prefix=ml_s3hw; s3_label="s3_hardware_control (LED 제어 + 소리 감지 + 통신)" ;;
+    product) projects[s3]=transmitter_s3; s3_prefix=ml_s3; s3_label="transmitter_s3 (LED 없음, 소리 감지 + 통신)" ;;
+    *) fail "알 수 없는 HA_S3_PROJECT: $s3_project (hardware 또는 product)" ;;
+esac
 s3_model=${HA_S3_MODEL:-domestic_alarm_full_20261201}
 case "$s3_model" in
-    domestic_alarm_full_20261201) s3_build=ml_s3_domestic_alarm_full_20261201 ;;
-    domestic_siren_20261201) s3_build=ml_s3_domestic_siren_20261201 ;;
-    native40_r06_v1) s3_build=ml_s3 ;;
-    domestic_overfit_20261119) s3_build=ml_s3_domestic_overfit ;;
+    domestic_alarm_full_20261201) s3_suffix=_domestic_alarm_full_20261201 ;;
+    domestic_siren_20261201) s3_suffix=_domestic_siren_20261201 ;;
+    native40_r06_v1) s3_suffix= ;;
+    domestic_overfit_20261119) s3_suffix=_domestic_overfit ;;
     *) fail "알 수 없는 HA_S3_MODEL: $s3_model" ;;
 esac
+# One build dir per project and model: a CMake cache never switches projects.
+s3_build=$s3_prefix$s3_suffix
 
 c6_usb_log=${HA_C6_USB_LOG:-0}
 [[ $c6_usb_log == 0 || $c6_usb_log == 1 ]] || fail "HA_C6_USB_LOG는 0 또는 1입니다."
@@ -120,7 +134,11 @@ fi
 
 # Build every requested project before writing to the first board.
 for board in "${boards[@]}"; do
-    printf '\n[%s] 제품 펌웨어 빌드\n' "$board"
+    if [[ $board == s3 ]]; then
+        printf '\n[s3] %s 빌드, 모델 %s\n' "$s3_label" "$s3_model"
+    else
+        printf '\n[c6] 수신부 펌웨어 빌드\n'
+    fi
     run_idf "$board" build
 done
 if [[ $action == flash ]]; then
@@ -131,6 +149,7 @@ if [[ $action == flash ]]; then
     done
     printf '\n로그 확인 (저장소 루트에서 보드별 터미널로 실행)\n'
     for board in "${boards[@]}"; do
+        if [[ $board == s3 && $s3_project != hardware ]]; then printf 'HA_S3_PROJECT=%q ' "$s3_project"; fi
         if [[ $board == s3 ]]; then printf 'HA_S3_MODEL=%q ' "$s3_model"; fi
         if [[ $board == c6 && $c6_usb_log == 1 ]]; then printf 'HA_C6_USB_LOG=1 '; fi
         printf './tools/flash.sh --monitor %s %q\n' "$board" "${ports[$board]}"

@@ -39,11 +39,11 @@ idf.py -C firmware/transmitter_s3 -B build/ml_s3 -p S3_PORT flash monitor
 
 ## 국내 음원 과적합 모델로 실기기 시험
 
-저장소 루트에서 S3와 C6를 USB로 연결하고 실행합니다. S3만 다시 쓸 때는 마지막 `both`를 `s3`로 바꿀 수 있습니다. C6 펌웨어와 이벤트 ID는 네 모델에서 같습니다.
+저장소 루트에서 S3와 C6를 USB로 연결하고 실행합니다. S3만 다시 쓸 때는 마지막 `both`를 `s3`로 바꿀 수 있습니다. C6 펌웨어와 이벤트 ID는 네 모델에서 같습니다. 2026-12-02부터 `flash.sh`는 S3에 LED 제어가 포함된 [`s3_hardware_control`](s3_hardware_control/README.md)을 올립니다. 이 제품 프로젝트(LED 없음)를 올리려면 앞에 `HA_S3_PROJECT=product`를 붙입니다.
 
 ```bash
-./tools/flash.sh --build-only both
-./tools/flash.sh both
+HA_S3_PROJECT=product ./tools/flash.sh --build-only both
+HA_S3_PROJECT=product ./tools/flash.sh both
 ```
 
 송신기 모니터는 플래시할 때 출력된 명령으로 엽니다. 부팅 로그에 `domestic_alarm_full_20261201 ready`가 뜨는지 확인합니다. 화재음과 초인종을 각각 재생하고 S3의 `detected`·`TX`, C6의 화면·진동과 `EVENT displayed`, S3의 같은 순번·ID `ACK`를 확인합니다. 직전 모델은 `HA_S3_MODEL=domestic_siren_20261201`로 선택합니다. 이전 두 모델은 `HA_S3_MODEL=domestic_overfit_20261119` 또는 `HA_S3_MODEL=native40_r06_v1`을 지정합니다. 모델마다 별도 빌드 디렉터리를 사용합니다.
