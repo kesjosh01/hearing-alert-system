@@ -181,11 +181,11 @@ menu "Hearing Alert AMOLED sub receiver UI (display / touch / button)"
         default 300
 
     config HA_UI_BATT_EMPTY_MV
-        int "Battery 0 % at [mV] (only if the PMU fuel gauge gives no %)"
+        int "Battery 0 % at [mV] (watch face %, from Vbat)"
         default 3500
 
     config HA_UI_BATT_FULL_MV
-        int "Battery 100 % at [mV] (only if the PMU fuel gauge gives no %)"
+        int "Battery 100 % at [mV] (watch face %, from Vbat)"
         default 4200
 
 endmenu

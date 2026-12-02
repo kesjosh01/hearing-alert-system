@@ -28,7 +28,8 @@ i2c_master_bus_handle_t ha_board_i2c(void);
 typedef struct {
     bool battery;   /* battery connected */
     int mv;         /* battery voltage [mV], -1 if no battery */
-    int pct;        /* fuel gauge 0..100, -1 if no battery / invalid */
+    int pct;        /* fuel gauge 0..100, -1 if no battery / invalid. Logged only:
+                     * it stayed at 19 % on this board (watch_test 2026-12-02) */
     bool charging;
     bool vbus;      /* USB power present */
 } ha_pmu_status_t;

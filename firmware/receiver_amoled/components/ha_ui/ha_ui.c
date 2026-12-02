@@ -96,13 +96,13 @@ static bool battery_refresh(int64_t now) {
     if (ha_pmu_read(&st) == ESP_OK) {
         charging = st.charging;
         if (st.battery && st.mv > 0) {
-            pct = st.pct >= 0 ? st.pct
-                              : ha_battery_pct(st.mv, CONFIG_HA_UI_BATT_EMPTY_MV,
-                                               CONFIG_HA_UI_BATT_FULL_MV);
+            // From the voltage, not the PMU fuel gauge: on this board the gauge
+            // stayed at 19 % while Vbat rose 3770 -> 3902 mV (watch_test 12/2).
+            pct = ha_battery_pct(st.mv, CONFIG_HA_UI_BATT_EMPTY_MV, CONFIG_HA_UI_BATT_FULL_MV);
             ha_batt_mon_update(&s_bmon, st.mv);
         }
-        ESP_LOGD(TAG, "battery: %s %d mV %d%% charging=%d vbus=%d", st.battery ? "yes" : "no",
-                 st.mv, st.pct, st.charging, st.vbus);
+        ESP_LOGI(TAG, "battery: %s %d mV -> %d%% (PMU gauge %d%%) charging=%d vbus=%d",
+                 st.battery ? "yes" : "no", st.mv, pct, st.pct, st.charging, st.vbus);
     }
     bool changed = pct != s_scene.battery_pct || charging != s_scene.charging;
     s_scene.battery_pct = pct;
