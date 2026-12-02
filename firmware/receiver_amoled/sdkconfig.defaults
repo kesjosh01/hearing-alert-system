@@ -1,0 +1,15 @@
+CONFIG_IDF_TARGET="esp32c6"
+# Waveshare ESP32-C6-Touch-AMOLED-2.06: USB-C is the chip's USB Serial/JTAG;
+# 16 MB flash (XM25QH128). The app is ~1 MB (fonts for 410x502), so the
+# single-app partition table with a 1.5 MB app is used.
+CONFIG_ESP_CONSOLE_USB_SERIAL_JTAG=y
+CONFIG_ESPTOOLPY_FLASHSIZE_16MB=y
+CONFIG_PARTITION_TABLE_SINGLE_APP_LARGE=y
+CONFIG_COMPILER_OPTIMIZATION_SIZE=y
+# Same power management as the main receiver: keep the Wi-Fi association
+# while CPU and radio sleep when idle.
+CONFIG_PM_ENABLE=y
+CONFIG_FREERTOS_USE_TICKLESS_IDLE=y
+CONFIG_PM_PROFILING=y
+# USB Serial/JTAG must not block real light-sleep; logs may pause.
+CONFIG_USJ_NO_AUTO_LS_ON_CONNECTION=n

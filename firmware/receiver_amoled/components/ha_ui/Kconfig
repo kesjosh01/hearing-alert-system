@@ -1,0 +1,191 @@
+menu "Hearing Alert AMOLED sub receiver UI (display / touch / button)"
+
+    comment "Pins: Waveshare ESP32-C6-Touch-AMOLED-2.06 (schematic V1.0, docs/hardware.md)"
+
+    config HA_DISP_GPIO_CLK
+        int "AMOLED QSPI CLK GPIO"
+        default 0
+    config HA_DISP_GPIO_D0
+        int "AMOLED QSPI D0 GPIO"
+        default 1
+    config HA_DISP_GPIO_D1
+        int "AMOLED QSPI D1 GPIO"
+        default 2
+    config HA_DISP_GPIO_D2
+        int "AMOLED QSPI D2 GPIO"
+        default 3
+    config HA_DISP_GPIO_D3
+        int "AMOLED QSPI D3 GPIO"
+        default 4
+    config HA_DISP_GPIO_CS
+        int "AMOLED CS GPIO"
+        default 5
+    config HA_DISP_GPIO_RST
+        int "AMOLED RESET GPIO (-1 = software reset)"
+        range -1 30
+        default 11
+
+    config HA_DISP_SPI_HZ
+        int "AMOLED QSPI clock [Hz]"
+        default 40000000
+        help
+            Arduino_GFX uses 80 MHz on this board. 40 MHz is the safe start
+            (a full frame still takes only ~10 ms on four lines); raise it
+            after the panel is verified on the bench.
+
+    config HA_DISP_X_OFFSET
+        int "Panel column offset"
+        default 22
+        help
+            Arduino_CO5300 col_offset1 = 22 (watch_test.ino 2026-12-02).
+    config HA_DISP_Y_OFFSET
+        int "Panel row offset"
+        default 0
+
+    config HA_DISP_BRIGHTNESS
+        int "Brightness (CO5300 0x51, 0-255)"
+        range 1 255
+        default 208
+        help
+            208 (0xD0) = Arduino_CO5300 default.
+
+    config HA_UI_GPIO_BUTTON
+        int "BOOT button GPIO (pressed = LOW): dismisses alerts"
+        range -1 30
+        default 9
+
+    config HA_UI_GPIO_TOUCH_INT
+        int "Touch FT3168 INT GPIO (-1 = touch not used)"
+        range -1 30
+        default 15
+    config HA_UI_GPIO_TOUCH_RST
+        int "Touch FT3168 RESET GPIO (-1 = not driven)"
+        range -1 30
+        default 10
+
+    config HA_UI_GPIO_I2C_SDA
+        int "Shared I2C SDA GPIO (touch, AXP2101)"
+        default 8
+    config HA_UI_GPIO_I2C_SCL
+        int "Shared I2C SCL GPIO"
+        default 7
+
+    config HA_UI_GPIO_PA_CTRL
+        int "Speaker amplifier enable GPIO (kept LOW; -1 = leave alone)"
+        range -1 30
+        default 6
+
+    comment "Display recovery (alert accepted but not on screen = not ACKed)"
+
+    config HA_UI_RECOVER_AFTER_MS
+        int "Re-initialise the panel if an alert is not on screen after [ms]"
+        default 3000
+
+    config HA_UI_REBOOT_AFTER_MS
+        int "Reboot if an alert is still not on screen after [ms]"
+        default 6000
+        help
+            Must be larger than HA_UI_RECOVER_AFTER_MS. After the reboot the
+            S3 resends the un-ACKed event (it keeps it until its TTL).
+
+    config HA_UI_MAX_RECOVERY_REBOOTS
+        int "Max consecutive watchdog reboots"
+        range 0 10
+        default 3
+        help
+            Counted across reboots; reset when an alert reaches the screen.
+            Prevents an endless reboot loop with a dead panel. After that,
+            alerts are not ACKed and the panel is retried every
+            HA_UI_DISPLAY_RETRY_S (this board has no other output).
+
+    config HA_UI_DISPLAY_RETRY_S
+        int "Retry a failed panel every [s]"
+        range 5 3600
+        default 60
+
+    comment "Screens"
+
+    config HA_UI_FIRE_HOLD_MS
+        int "Fire screen: back to black after [ms] (0 = BOOT button only)"
+        default 60000
+
+    config HA_UI_DOORBELL_HOLD_MS
+        int "Doorbell screen: back to black after [ms] (0 = BOOT button only)"
+        default 15000
+
+    config HA_UI_WATCH_SHOW_S
+        int "Watch face shown by touch / button for [s] (0 = until the next input)"
+        default 10
+
+    config HA_UI_LINK_OK_MS
+        int "\"Connected to the base unit\" notice [ms] (0 = not shown)"
+        default 3000
+
+    config HA_UI_LINK_LOST_MS
+        int "\"Base unit lost / not found\" notice [ms] (0 = not shown)"
+        default 60000
+        help
+            Shown once per link loss while nothing else is on screen; the
+            watch face always shows the current link state.
+
+    config HA_UI_UTC_OFFSET_MIN
+        int "Local time offset from UTC [min] (KST = 540)"
+        default 540
+
+    config HA_UI_DEMO_BUILD_TIME
+        bool "DEMO: start the clock from the firmware build time"
+        default n
+        help
+            If no TIME_SYNC from the S3 has arrived, the clock runs from the
+            build time (+ offset below). NOT a real time source. Without it
+            the watch shows "--:--" until the S3 sends TIME_SYNC.
+
+    config HA_UI_DEMO_BUILD_TIME_OFFSET_S
+        int "DEMO: build-to-boot delay added to the build time [s]"
+        depends on HA_UI_DEMO_BUILD_TIME
+        default 20
+
+    config HA_UI_DEMO_BUTTON_CYCLE
+        bool "DEMO: BOOT button cycles black -> doorbell -> fire -> black (no radio)"
+        default n
+        help
+            Shows the alert screens without the S3. Screens shown this way are
+            local only and send no ACK. Touch still shows the watch face.
+
+    comment "Battery (AXP2101; same low-battery rules as the main receiver)"
+
+    config HA_UI_BATT_CHECK_S
+        int "Read the battery every [s]"
+        range 5 3600
+        default 30
+
+    config HA_UI_BATT_LOW_MV
+        int "Low battery below [mV]"
+        default 3500
+
+    config HA_UI_BATT_OK_MV
+        int "Low battery cleared above [mV]"
+        default 3650
+
+    config HA_UI_BATT_LOW_COUNT
+        int "Readings in a row below the limit before it counts as low"
+        range 1 20
+        default 3
+
+    config HA_UI_LOWBAT_SHOW_S
+        int "Low-battery screen time [s] (0 = until touch / button)"
+        default 60
+
+    config HA_UI_LOWBAT_REPEAT_S
+        int "Show it again every [s] while still low (0 = once)"
+        default 300
+
+    config HA_UI_BATT_EMPTY_MV
+        int "Battery 0 % at [mV] (only if the PMU fuel gauge gives no %)"
+        default 3500
+
+    config HA_UI_BATT_FULL_MV
+        int "Battery 100 % at [mV] (only if the PMU fuel gauge gives no %)"
+        default 4200
+
+endmenu
