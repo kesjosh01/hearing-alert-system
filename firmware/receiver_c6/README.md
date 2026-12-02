@@ -4,6 +4,27 @@
 
 C6는 S3 SoftAP에 STA로 접속한 상태를 유지하면서 Modem-sleep(MIN_MODEM)과 자동 Light-sleep을 씁니다. EVENT를 받으면 검증·중복 확인을 거쳐 UI 알림 큐에 접수하고, **UI가 그 알림 화면을 LCD로 다 보낸 뒤에 ACK**합니다(2026-11-17). 화면(GC9A01 원형 LCD)·진동모터·버튼·배터리 표시는 브레드보드 데모(`receiver_demo_final.ino`)의 디자인을 그대로 옮겨 구현했습니다.
 
+알림은 **S3(트랜스미터)가 보낸 이벤트로만** 뜹니다. 화재 `0x100`은 긴급 화면, 초인종 `0x101`은 초인종 화면입니다. 버튼으로 알림을 띄우는 것은 시연 옵션(`HA_UI_DEMO_BUTTON_CYCLE`, 기본 꺼짐)뿐입니다.
+
+## 2026-12-02 변경 (receiver/xiao, 메인 리시버)
+
+receiver2 PCB(Ø38mm)와 11/30 데모(`receiver2_alert_demo.ino`)에서 정한 동작을 펌웨어에 옮겼습니다. 통신·ACK(`ha_receiver`, `../common/ha_comm/`)는 바꾸지 않았습니다.
+
+| 항목 | 이전 (2026-11-17) | 지금 |
+| --- | --- | --- |
+| 대기 화면 | 시계 화면 항상 켜짐 | **검은 화면, 백라이트 꺼짐** (`HA_UI_IDLE_BLANK=y`) |
+| 대기 중 버튼 | 백라이트만 켬 | **시계 화면 10초** (`HA_UI_WATCH_SHOW_S`), 시계 화면에서 다시 누르면 바로 꺼짐 |
+| 알림이 끝나면 | 시계 화면 | 검은 화면 |
+| 배터리 측정 | 분압비 미확정이라 꺼짐("--%") | **분압비 2.00** (12/1 저항 교체 후 확인), 멀티미터 보정 계수 `HA_UI_BATT_CAL_X1000` |
+| 배터리 부족 | 없음 | **진동 없이 화면으로 1분 표시**, 부족한 동안 5분마다 다시 |
+| 0% 전압 | 3300mV | 3500mV (부족 기준과 맞춤) |
+| 화재 화면 글자 | "긴급" | "긴급" (그대로) |
+| 버튼 D1 | 디지털, 누르면 LOW | 그대로. receiver2에서 D1이 안 누를 때 약 0.5V로 뜨던 문제는 실물 재확인 후 결정 |
+
+시계 화면만 쓰던 예전 동작은 `HA_UI_IDLE_BLANK=n`으로 돌아갑니다.
+
+> **이미 빌드한 적이 있으면** `firmware/receiver_c6/sdkconfig`에 예전 값이 남아 새 기본값이 적용되지 않습니다. 이 파일을 지우고 다시 빌드하거나 menuconfig에서 값을 확인하세요.
+
 ## C3 → C6 변경 내용 (2026-11-17)
 
 | 항목 | C3 SuperMini (이전) | XIAO ESP32-C6 (현재) |
@@ -25,7 +46,7 @@ C6는 S3 SoftAP에 STA로 접속한 상태를 유지하면서 Modem-sleep(MIN_MO
 
 | XIAO 핀 | GPIO | 용도 | Kconfig |
 | --- | --- | --- | --- |
-| D0 | GPIO0 | 배터리 분압 (ADC) | `HA_UI_GPIO_BATT_ADC` |
+| D0 | GPIO0 | 배터리 분압 (ADC). BAT+–100kΩ–D0–100kΩ–GND, 분압비 2.00 | `HA_UI_GPIO_BATT_ADC` |
 | D1 | GPIO1 | 버튼 S (누르면 LOW) | `HA_UI_GPIO_BUTTON` |
 | D2 | GPIO2 | 진동모터 (1kΩ → NPN 베이스) | `HA_UI_GPIO_MOTOR` |
 | D3 | GPIO21 | LCD BLK (백라이트) | `HA_DISP_GPIO_BLK` |
@@ -49,10 +70,10 @@ C6는 S3 SoftAP에 STA로 접속한 상태를 유지하면서 Modem-sleep(MIN_MO
 | --- | --- |
 | `main/main.c` | 시작 순서: 모터 핀 끄기 → `ha_receiver_start()` → `ha_ui_start()` |
 | `components/ha_receiver/` | STA·절전·UDP 수신·중복 억제·**화면 표시 후 ACK**(`ha_receiver_alert_displayed()`) |
-| `components/ha_ui_core/` | ESP-IDF 없이 도는 순수 C. 알림 우선순위 상태 머신(presenter), 진동 패턴 표, 화면 4종, 띠(band) 단위 그리기, 한글 글꼴, 시계 문자열. PC 시험 `test/host/run_tests.sh` |
+| `components/ha_ui_core/` | ESP-IDF 없이 도는 순수 C. 알림 우선순위 상태 머신(presenter), 배터리 부족 판정(`ha_batt_mon`), 진동 패턴 표, 화면 6종, 띠(band) 단위 그리기, 한글 글꼴, 시계 문자열. PC 시험 `test/host/run_tests.sh` |
 | `components/ha_display/` | GC9A01 초기화(Espressif `esp_lcd_gc9a01` 레지스터 표)와 화면 전송. 프레임 버퍼 없이 9.6KB 버퍼 2개로 20줄씩 그려 보냄 |
 | `components/ha_haptic/` | 진동 패턴 재생 작업. GPIO on/off, 새 명령이 오면 바로 끊고 바꿈, 안전 정지 시간 |
-| `components/ha_ui/` | UI 작업·알림 전달 작업·화면 감시(`ui_guard`)·버튼(디바운스, Light-sleep 깨우기)·배터리 ADC·Kconfig |
+| `components/ha_ui/` | UI 작업·알림 전달 작업·화면 감시(`ui_guard`)·버튼(디바운스, Light-sleep 깨우기)·배터리 ADC와 부족 확인·Kconfig |
 | `../common/ha_comm/` | 프로토콜·중복 억제·시각 상태·**표시 대기 표(`ha_rx_pending`)** 공통 코어 |
 
 ## 빌드
@@ -68,29 +89,35 @@ idf.py -C firmware/receiver_c6 -B firmware/receiver_c6/build menuconfig   # 핀�
 
 ## 화면과 진동 (데모 디자인 유지)
 
-![C6 화면 미리보기](../../docs/test_results/evidence/c6_ui_screens_2026-11-17.png)
+![C6 화면 미리보기](ui_screens_2026-12-02.png)
 
-PC 시험이 그린 실제 화면 데이터입니다(회색 바깥은 원형 LCD에서 보이지 않는 부분). 위 줄: 워치페이스, 시각 없음, 초인종(테두리 꺼짐/켜짐). 아래 줄: 긴급(빨강/검정 깜빡임), 화재 중 초인종(오른쪽 위 벨 배지).
+PC 시험이 그린 실제 화면 데이터입니다(회색 바깥은 원형 LCD에서 보이지 않는 부분). 위 줄: 대기(검은 화면), 시계 화면(버튼), 초인종. 아래 줄: 긴급, 화재 중 초인종(오른쪽 위 벨 배지), 배터리 부족. 11/17 미리보기(시각 없음·깜빡임 두 번째 프레임 포함)는 [docs의 이전 이미지](../../docs/test_results/evidence/c6_ui_screens_2026-11-17.png)에 있습니다.
 
 | 상황 | 화면 | 진동 | 돌아가는 조건 |
 | --- | --- | --- | --- |
-| 평상시 | 워치페이스: 날짜·요일, 시각, 배터리 링·% | 없음 | — |
+| 평상시(대기) | 검은 화면, 백라이트 꺼짐 | 없음 | — |
+| 대기 중 버튼 | 시계 화면: 날짜·요일, 시각, 배터리 링·% | 없음 | 10초(`HA_UI_WATCH_SHOW_S`), 또는 버튼 다시 누르면 바로 |
+| 배터리 부족 | 배터리 그림(빨간 잔량), "배터리 부족 / 충전하세요" | **없음** | 1분(`HA_UI_LOWBAT_SHOW_S`), 또는 버튼 |
 | 초인종 | 남색 배경, 노란 벨, "초인종", 흰 테두리 400ms 깜빡임 | 180ms 진동 5회, 사이에 220ms 쉼 | 버튼, 또는 `HA_UI_DOORBELL_HOLD_MS`(제안 15초) |
 | 화재 | 빨강/검정 전체 400ms 깜빡임, 경고 표지, "긴급" | 350ms 켜짐 / 100ms 꺼짐 반복 | 버튼, 또는 `HA_UI_FIRE_HOLD_MS`(제안 60초) |
 | 초인종 중 화재 | 초인종을 바로 끊고 화재 화면 + 벨 배지 | 화재 패턴 | 화재와 같음 |
 | 화재 중 초인종 | 화재 화면 유지 + 벨 배지 | 화재 패턴 유지 | 화재 시간 그대로 |
 | 같은 알림 다시 옴 | 처음부터 다시 | 처음부터 다시 | 시간 연장 |
 
+알림·배터리 부족 화면이 끝나면 모두 검은 화면으로 돌아갑니다. 시계 화면이나 배터리 부족 화면 중에 알림이 오면 알림이 바로 덮어씁니다.
+
 - 데모와 같은 좌표·색·아이콘입니다. 글자만 데모의 U8g2 unifont 확대(계단 모양) 대신 **나눔스퀘어라운드 Bold를 크기별로 미리 래스터화한 부드러운 글꼴**을 씁니다(`ha_ui_core/tools/gen_font.py`, 필요한 글자만 약 22KB). 화면에 새 글자를 넣으면 이 스크립트의 `GLYPH_SETS`에 추가하고 다시 실행합니다. 글꼴 데이터는 SIL OFL 1.1입니다(파일 머리말 참고).
 - 진동은 데모 패턴의 세기가 0/255뿐이라 PWM 없이 GPIO로 켜고 끕니다. 그래서 Light-sleep 중에도 패턴이 유지됩니다. 어떤 패턴이든 `HA_UI_HAPTIC_MAX_MS`(기본 120초)가 지나면 멈춥니다.
 - 부팅 때 짧게 한 번 진동합니다(`HA_UI_SELFTEST`).
-- 버튼: 알림 중이면 진동을 끄고 워치페이스로 돌아갑니다. 평상시에는 화면을 켭니다(`HA_UI_IDLE_BACKLIGHT_OFF_S`를 쓸 때). Light-sleep 중에도 버튼으로 깨어납니다.
+- 버튼: 알림·배터리 부족 화면 중이면 진동을 끄고 검은 화면으로 돌아갑니다. 대기(검은 화면)에서는 시계 화면을 10초 보여 주고, 시계 화면에서 다시 누르면 바로 끕니다. Light-sleep 중에도 버튼으로 깨어납니다(디지털 입력, 누르면 LOW).
 
 ### 시각과 배터리
 
 - **시각:** S3가 TIME_SYNC를 보내면 그 시각(KST, `HA_UI_UTC_OFFSET_MIN`=540)을 씁니다. **지금 S3에는 시각 출처가 없어서**, 기본 빌드에서는 데모의 "시간 없음 / --:--" 화면이 나옵니다. 데모처럼 빌드 시각으로 시계를 돌리려면 `HA_UI_DEMO_BUILD_TIME=y`(+`HA_UI_DEMO_BUILD_TIME_OFFSET_S`, 데모의 `UPLOAD_OFFSET_SEC`)를 켭니다. 진짜 시각이 아니므로 시연용으로만 씁니다.
-- **배터리:** 분압 저항값이 확인되지 않아 기본은 측정하지 않고 "--%"를 표시합니다. 저항 두 개가 같으면 `HA_UI_BATT_DIVIDER_X100=200`으로 켭니다. 0%·100% 전압은 `HA_UI_BATT_EMPTY_MV`(3300)·`HA_UI_BATT_FULL_MV`(4200)이며 직선으로 환산합니다(실제 배터리 곡선은 측정 후 조정).
-- **시연 모드:** `HA_UI_DEMO_BUTTON_CYCLE=y`이면 데모처럼 버튼으로 워치페이스 → 초인종 → 긴급 → 워치페이스를 넘깁니다. S3 없이 화면·진동만 보여 주는 용도이며 ACK와 관계없습니다.
+- **배터리 전압:** D0 ADC 16회 평균 × 분압비(`HA_UI_BATT_DIVIDER_X100`=200) × 보정 계수(`HA_UI_BATT_CAL_X1000`=1000, 즉 1.000). 로그 `battery: NNNN mV`와 멀티미터로 잰 BAT+ 전압을 비교해 `보정 계수 = 1000 × 멀티미터 V ÷ 로그 V`로 맞춥니다. 3000mV(`HA_UI_BATT_NONE_MV`) 아래는 배터리 없음(USB 전원만)으로 보고 무시하며, 시계 화면에는 "--%"가 나옵니다.
+- **잔량 %:** 시계 화면에서만 보입니다. 0%·100% 전압은 `HA_UI_BATT_EMPTY_MV`(3500)·`HA_UI_BATT_FULL_MV`(4200)이며 직선으로 환산합니다(실측 방전 곡선 아님).
+- **배터리 부족:** 대기·시계 화면일 때만 30초마다 잽니다(알림 중에는 모터 전류 때문에 재지 않음). 3500mV 아래가 **3번 연속**이면 부족으로 보고 배터리 부족 화면을 **진동 없이 1분** 띄웁니다. 부족한 동안은 5분마다 다시 띄우고, 3650mV 위로 올라가면(충전 등) 해제합니다. 이 화면은 기기 자체 안내라 S3와 주고받는 것이 없습니다. 기준값은 menuconfig `HA_UI_BATT_LOW_MV`·`HA_UI_BATT_OK_MV`·`HA_UI_BATT_LOW_COUNT`·`HA_UI_BATT_CHECK_S`·`HA_UI_LOWBAT_SHOW_S`·`HA_UI_LOWBAT_REPEAT_S`입니다. 판정 규칙은 11/30 데모와 같습니다.
+- **시연 모드:** `HA_UI_DEMO_BUTTON_CYCLE=y`이면 데모처럼 버튼으로 대기 → 초인종 → 긴급 → 대기를 넘깁니다. S3 없이 화면·진동만 보여 주는 용도이며 ACK와 관계없습니다.
 
 ## ACK 계약 — 화면에 뜬 뒤 ACK (2026-11-17)
 
@@ -149,6 +176,10 @@ bash firmware/receiver_c6/components/ha_ui_core/test/host/run_tests.sh /tmp/c6_p
 ```
 
 화면 시험은 띠 단위(20줄, 7줄)와 일부 영역 그리기가 한 번에 그린 결과와 픽셀까지 같은지 확인합니다. **실제 LCD·모터·버튼 동작은 보드에서 확인해야 합니다**(색 반전·방향이 다르면 `HA_DISP_INVERT`, `HA_DISP_MADCTL`).
+
+2026-12-02 확인 결과: `ha_ui_core` PC 시험 199개(검은 대기·버튼 시계 10초·배터리 부족 판정 포함), `ha_comm` 735개 통과. ESP-IDF v5.5.5로 기본 설정과 `HA_UI_IDLE_BLANK=n`+`HA_UI_DEMO_BUTTON_CYCLE=y` 설정 모두 경고 없이 빌드됨. receiver2 실기기 확인은 아직입니다.
+
+화면에 새 한글을 넣으면 `ha_ui_core/tools/gen_font.py`의 `GLYPH_SETS`에 글자를 넣고 다시 실행합니다(나눔스퀘어라운드 Bold 필요, Ubuntu `fonts-nanum`). 같은 글자 목록이면 결과가 바이트 단위로 같습니다.
 
 ## 300ms 목표 수신 간격의 구현
 

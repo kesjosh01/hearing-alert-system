@@ -132,8 +132,24 @@ menu "Hearing Alert C6 UI (display / vibration / button)"
         bool "Short vibration at boot (self test)"
         default y
 
+    config HA_UI_IDLE_BLANK
+        bool "Idle: black screen with the backlight off (button shows the watch)"
+        default y
+        help
+            2026-12-02 (receiver/xiao): like the receiver2 demo, nothing is
+            shown while idle. A button press shows the watch face for
+            HA_UI_WATCH_SHOW_S; another press turns it off again. Alerts and
+            the low-battery notice return to the black screen when they end.
+            Off: the watch face is the idle screen (2026-11-17 behaviour).
+
+    config HA_UI_WATCH_SHOW_S
+        int "Watch face after a button press: back to black after [s] (0 = until button)"
+        depends on HA_UI_IDLE_BLANK
+        default 10
+
     config HA_UI_IDLE_BACKLIGHT_OFF_S
-        int "Watch face: backlight off after [s] idle (0 = always on, like the demo)"
+        int "Watch face as idle screen: backlight off after [s] (0 = always on)"
+        depends on !HA_UI_IDLE_BLANK
         default 0
         help
             The button turns it back on; alerts always turn it on.
@@ -158,23 +174,68 @@ menu "Hearing Alert C6 UI (display / vibration / button)"
         depends on HA_UI_DEMO_BUILD_TIME
         default 20
 
+    comment "Battery (BAT+ - 100k - D0 - 100k - GND)"
+
     config HA_UI_BATT_DIVIDER_X100
         int "Battery divider ratio x100 (Vbat / Vadc; 0 = not measured)"
-        default 0
+        default 200
         help
-            0 shows "--%" (the divider resistors are not confirmed yet).
-            200 = two equal resistors (Seeed XIAO reference circuit).
+            200 = two equal resistors. receiver2: both divider resistors
+            were replaced and measured equal on 2026-12-01 -> 2.00.
+            0 shows "--%" and turns the low-battery notice off.
+
+    config HA_UI_BATT_CAL_X1000
+        int "Battery calibration factor x1000 (multimeter / shown voltage)"
+        range 500 2000
+        default 1000
+        help
+            Vbat = ADC mV x divider x this / 1000. Measure BAT+ with a
+            multimeter while the log line "battery: ... mV" is printed and set
+            1000 x (multimeter V / logged V). 1000 = no correction.
+
+    config HA_UI_BATT_NONE_MV
+        int "Below this [mV] there is no battery (USB power only): ignore"
+        default 3000
+
+    config HA_UI_BATT_LOW_MV
+        int "Low battery below [mV]"
+        default 3500
+
+    config HA_UI_BATT_OK_MV
+        int "Low battery cleared above [mV] (hysteresis, e.g. charging)"
+        default 3650
+
+    config HA_UI_BATT_LOW_COUNT
+        int "Low after this many readings in a row below the limit"
+        range 1 20
+        default 3
+
+    config HA_UI_BATT_CHECK_S
+        int "Measure the battery every [s] (idle / watch face only)"
+        range 5 3600
+        default 30
+        help
+            Not measured during alerts: the motor current pulls the voltage
+            down.
+
+    config HA_UI_LOWBAT_SHOW_S
+        int "Low-battery notice: shown for [s] (no vibration; 0 = until button)"
+        default 60
+
+    config HA_UI_LOWBAT_REPEAT_S
+        int "Low-battery notice: show again every [s] while low (0 = once)"
+        default 300
 
     config HA_UI_BATT_EMPTY_MV
         int "Battery 0 % at [mV]"
-        default 3300
+        default 3500
 
     config HA_UI_BATT_FULL_MV
         int "Battery 100 % at [mV]"
         default 4200
 
     config HA_UI_DEMO_BUTTON_CYCLE
-        bool "DEMO: button cycles watch -> doorbell -> fire -> watch (no radio)"
+        bool "DEMO: button cycles idle -> doorbell -> fire -> idle (no radio)"
         default n
         help
             Reproduces the breadboard demo without the S3. Screens shown this

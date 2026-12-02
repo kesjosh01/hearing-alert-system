@@ -26,7 +26,7 @@ static int g_fail, g_checks;
 #define CHECK_EQ(a, b) CHECK((long long)(a) == (long long)(b))
 #define CHECK_STR(a, b) CHECK(strcmp((a), (b)) == 0)
 
-static const ha_presenter_cfg_t k_cfg = {60000, 15000};
+static const ha_presenter_cfg_t k_cfg = {60000, 15000, false, 0, 0}; // idle = watch face
 
 static void test_presenter_basic(void) {
     ha_presenter_t p;
@@ -106,11 +106,126 @@ static void test_presenter_priority(void) {
     CHECK_EQ(p.state, HA_UI_DOORBELL);
 
     // Hold 0 = until the button.
-    ha_presenter_cfg_t forever = {0, 0};
+    ha_presenter_cfg_t forever = {0, 0, false, 0, 0};
     ha_presenter_init(&p, &forever);
     ha_presenter_on_alert(&p, HA_EVENT_FIRE_ALARM, 0);
     CHECK_EQ(ha_presenter_deadline(&p), INT64_MAX);
     CHECK_EQ(ha_presenter_on_tick(&p, 1000000000).screen, HA_UI_KEEP);
+}
+
+/* 2026-12-02: idle = black screen, button shows the watch for 10 s. */
+static const ha_presenter_cfg_t k_blank = {60000, 15000, true, 10000, 60000};
+
+static void test_presenter_blank_idle(void) {
+    ha_presenter_t p;
+    ha_presenter_init(&p, &k_blank);
+    CHECK_EQ(ha_presenter_screen(&p), HA_SCR_BLANK);
+    CHECK_EQ(ha_presenter_deadline(&p), INT64_MAX);
+
+    // Button: black -> watch for 10 s (no vibration change).
+    ha_ui_cmd_t c = ha_presenter_on_button(&p, 1000);
+    CHECK_EQ(c.screen, HA_SCR_WATCH);
+    CHECK_EQ(c.haptic, HA_UI_KEEP);
+    CHECK(!c.shown);
+    CHECK_EQ(p.state, HA_UI_WATCH);
+    CHECK_EQ(ha_presenter_deadline(&p), 11000);
+    CHECK_EQ(ha_presenter_on_tick(&p, 10999).screen, HA_UI_KEEP);
+    c = ha_presenter_on_tick(&p, 11000);
+    CHECK_EQ(c.screen, HA_SCR_BLANK);
+    CHECK_EQ(p.state, HA_UI_IDLE);
+
+    // Button again while the watch is shown: back to black at once.
+    ha_presenter_on_button(&p, 20000);
+    c = ha_presenter_on_button(&p, 23000);
+    CHECK_EQ(c.screen, HA_SCR_BLANK);
+    CHECK_EQ(p.state, HA_UI_IDLE);
+    CHECK_EQ(ha_presenter_deadline(&p), INT64_MAX);
+
+    // An alert while the watch is shown replaces it; its end goes back to black.
+    ha_presenter_on_button(&p, 30000);
+    c = ha_presenter_on_alert(&p, HA_EVENT_DOORBELL, 31000);
+    CHECK_EQ(c.screen, HA_SCR_DOORBELL);
+    CHECK_EQ(c.haptic, HA_PAT_DOORBELL);
+    CHECK(c.shown);
+    c = ha_presenter_on_tick(&p, 46000);
+    CHECK_EQ(c.screen, HA_SCR_BLANK);
+    CHECK_EQ(c.haptic, HA_HAP_STOP);
+
+    // Fire: the button ends it -> black (not the watch).
+    ha_presenter_on_alert(&p, HA_EVENT_FIRE_ALARM, 50000);
+    c = ha_presenter_on_button(&p, 51000);
+    CHECK_EQ(c.screen, HA_SCR_BLANK);
+    CHECK_EQ(c.haptic, HA_HAP_STOP);
+    CHECK(!ha_ui_state_is_alert(p.state));
+
+    // Old behaviour still available: idle_blank = false.
+    ha_presenter_init(&p, &k_cfg);
+    CHECK_EQ(ha_presenter_screen(&p), HA_SCR_WATCH);
+    CHECK_EQ(ha_presenter_on_low_battery(&p, 0).screen, HA_SCR_LOW_BATTERY);
+    CHECK_EQ(ha_presenter_on_tick(&p, 1).screen, HA_UI_KEEP); // lowbat_show_ms 0 = until button
+    CHECK_EQ(ha_presenter_on_button(&p, 2).screen, HA_SCR_WATCH);
+}
+
+static void test_presenter_low_battery(void) {
+    ha_presenter_t p;
+    ha_presenter_init(&p, &k_blank);
+    // Idle -> notice for 60 s, no vibration, never ACKed.
+    ha_ui_cmd_t c = ha_presenter_on_low_battery(&p, 1000);
+    CHECK_EQ(c.screen, HA_SCR_LOW_BATTERY);
+    CHECK_EQ(c.haptic, HA_UI_KEEP);
+    CHECK(!c.shown);
+    CHECK_EQ(ha_presenter_deadline(&p), 61000);
+    // Not shown twice on top of itself.
+    CHECK_EQ(ha_presenter_on_low_battery(&p, 2000).screen, HA_UI_KEEP);
+    c = ha_presenter_on_tick(&p, 61000);
+    CHECK_EQ(c.screen, HA_SCR_BLANK);
+
+    // From the watch face too; the button closes it.
+    ha_presenter_on_button(&p, 70000);
+    CHECK_EQ(ha_presenter_on_low_battery(&p, 71000).screen, HA_SCR_LOW_BATTERY);
+    CHECK_EQ(ha_presenter_on_button(&p, 72000).screen, HA_SCR_BLANK);
+
+    // An alert replaces the notice at once.
+    ha_presenter_on_low_battery(&p, 80000);
+    c = ha_presenter_on_alert(&p, HA_EVENT_FIRE_ALARM, 81000);
+    CHECK_EQ(c.screen, HA_SCR_FIRE);
+    CHECK_EQ(c.haptic, HA_PAT_FIRE);
+    // ...and no notice on top of an alert.
+    CHECK_EQ(ha_presenter_on_low_battery(&p, 82000).screen, HA_UI_KEEP);
+    CHECK_EQ(p.state, HA_UI_FIRE);
+}
+
+static void test_batt_mon(void) {
+    const ha_batt_mon_cfg_t cfg = {3000, 3500, 3650, 3, 300000};
+    ha_batt_mon_t m;
+    ha_batt_mon_init(&m, &cfg);
+    CHECK(!ha_batt_mon_due(&m, 0));
+    // Two low readings, then a normal one: the run resets.
+    ha_batt_mon_update(&m, 3490);
+    ha_batt_mon_update(&m, 3480);
+    ha_batt_mon_update(&m, 3520);
+    CHECK(!m.low);
+    // No battery (USB only) and failed readings are ignored, not counted.
+    ha_batt_mon_update(&m, 3490);
+    ha_batt_mon_update(&m, 120);
+    ha_batt_mon_update(&m, -1);
+    ha_batt_mon_update(&m, 3490);
+    CHECK(!m.low);
+    ha_batt_mon_update(&m, 3490); // third in a row
+    CHECK(m.low);
+    CHECK(ha_batt_mon_due(&m, 1000));
+    ha_batt_mon_shown(&m, 1000);
+    CHECK(!ha_batt_mon_due(&m, 300999));
+    CHECK(ha_batt_mon_due(&m, 301000)); // reminder every 5 min
+    // Between low and ok: still low (hysteresis).
+    ha_batt_mon_update(&m, 3600);
+    CHECK(m.low);
+    ha_batt_mon_update(&m, 3700); // charging
+    CHECK(!m.low);
+    CHECK(!ha_batt_mon_due(&m, 999999));
+    // A new low period shows the notice again at once.
+    for (int i = 0; i < 3; ++i) ha_batt_mon_update(&m, 3400);
+    CHECK(ha_batt_mon_due(&m, 400000));
 }
 
 static void test_patterns(void) {
@@ -250,6 +365,8 @@ static void test_scenes(const char *preview_dir) {
         {"fire_b", {HA_SCR_FIRE, true, "", "", 0}},
         {"fire_doorbell_a", {HA_SCR_FIRE_DOORBELL, false, "", "", 0}},
         {"fire_doorbell_b", {HA_SCR_FIRE_DOORBELL, true, "", "", 0}},
+        {"blank", {HA_SCR_BLANK, false, "", "", 0}},
+        {"low_battery", {HA_SCR_LOW_BATTERY, false, "", "", 0}},
     };
     for (size_t i = 0; i < sizeof(k) / sizeof(k[0]); ++i) {
         CHECK(bands_match(&k[i].s, 20));
@@ -275,6 +392,16 @@ static void test_scenes(const char *preview_dir) {
     CHECK_EQ(g_full[125 * HA_LCD_W + 90], HA_ORANGE);
     render_full(&k[6].s, false);
     CHECK_EQ(g_full[40 * HA_LCD_W + 186], HA_WHITE); // badge
+    render_full(&k[8].s, false);
+    int lit = 0;
+    for (int i = 0; i < HA_LCD_W * HA_LCD_H; ++i) lit += g_full[i] != HA_BLACK;
+    CHECK_EQ(lit, 0); // blank is all black
+    render_full(&k[9].s, false);
+    CHECK_EQ(g_full[(58 + 1) * HA_LCD_W + 120], HA_WHITE);      // battery outline (top)
+    CHECK_EQ(g_full[(58 + 20) * HA_LCD_W + 72 + 10], HA_RED);   // red charge
+    CHECK_EQ(g_full[(58 + 20) * HA_LCD_W + 72 + 50], HA_BLACK); // empty part
+    CHECK_EQ(g_full[(58 + 20) * HA_LCD_W + 72 + 93], HA_WHITE); // + terminal
+    CHECK_STR(ha_screen_name(HA_SCR_LOW_BATTERY), "LOW_BATTERY");
 }
 
 static void test_recovery(void) {
@@ -316,6 +443,9 @@ static void test_recovery(void) {
 int main(int argc, char **argv) {
     test_presenter_basic();
     test_presenter_priority();
+    test_presenter_blank_idle();
+    test_presenter_low_battery();
+    test_batt_mon();
     test_patterns();
     test_watch_text();
     test_battery();

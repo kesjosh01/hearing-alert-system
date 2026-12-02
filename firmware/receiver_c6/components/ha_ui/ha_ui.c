@@ -5,7 +5,9 @@
  * Tasks
  *  - ui        (prio 5): the only task that draws. Blocks on its event queue
  *                        with a timeout = next deadline (blink step, hold time,
- *                        next clock minute), so it sleeps when nothing is due.
+ *                        next clock minute, battery check), so it sleeps when
+ *                        nothing is due. Idle = black screen, backlight off
+ *                        (HA_UI_IDLE_BLANK); the button shows the watch face.
  *  - ui_pump   (prio 5): ha_receiver_wait_alert(portMAX_DELAY) -> event queue.
  *  - ui_button (prio 5): debounces the button after its interrupt.
  *  - ui_guard  (prio 6): display watchdog. If an accepted alert is still not
@@ -108,10 +110,11 @@ static void battery_init(void) {
 #endif
 }
 
-static int battery_pct(void) {
+/* Battery voltage [mV] = ADC mV x divider x calibration, or -1. */
+static int battery_mv(void) {
     if (!s_batt_ok) return -1;
     int sum = 0, n = 0;
-    for (int i = 0; i < 8; ++i) {
+    for (int i = 0; i < 16; ++i) { // demo: 16-sample average
         int mv;
         if (adc_oneshot_get_calibrated_result(s_adc, s_cali, s_adc_ch, &mv) == ESP_OK) {
             sum += mv;
@@ -119,9 +122,19 @@ static int battery_pct(void) {
         }
     }
     if (!n) return -1;
-    int vbat = (sum / n) * CONFIG_HA_UI_BATT_DIVIDER_X100 / 100;
-    return ha_battery_pct(vbat, CONFIG_HA_UI_BATT_EMPTY_MV, CONFIG_HA_UI_BATT_FULL_MV);
+    int64_t vbat = (int64_t)(sum / n) * CONFIG_HA_UI_BATT_DIVIDER_X100 * CONFIG_HA_UI_BATT_CAL_X1000;
+    return (int)(vbat / 100000);
 }
+
+static int battery_pct(void) {
+    int mv = battery_mv();
+    if (mv < CONFIG_HA_UI_BATT_NONE_MV) return -1; // no battery / no reading: "--%"
+    return ha_battery_pct(mv, CONFIG_HA_UI_BATT_EMPTY_MV, CONFIG_HA_UI_BATT_FULL_MV);
+}
+
+/* Low-battery notice: measured every HA_UI_BATT_CHECK_S, never during alerts. */
+static ha_batt_mon_t s_batt_mon;
+static int64_t s_next_batt_check = INT64_MAX;
 
 /* ---------------------------------------------------------------- time */
 
@@ -213,6 +226,10 @@ static bool draw_alert(void) {
     return ha_display_draw(&s_scene, NULL) == ESP_OK && panel_healthy();
 }
 
+static bool is_alert_screen(ha_screen_t s) {
+    return s == HA_SCR_DOORBELL || s == HA_SCR_FIRE || s == HA_SCR_FIRE_DOORBELL;
+}
+
 /* Apply a presenter command. Returns true if the screen was drawn. */
 static bool apply(ha_ui_cmd_t cmd, int64_t now) {
     if (cmd.haptic == HA_HAP_STOP) ha_haptic_stop();
@@ -221,16 +238,17 @@ static bool apply(ha_ui_cmd_t cmd, int64_t now) {
     s_scene.screen = (ha_screen_t)cmd.screen;
     s_scene.blink = false; // every alert starts with the demo's first frame
     bool ok;
-    if (s_scene.screen == HA_SCR_WATCH) {
-        s_next_blink = INT64_MAX;
-        s_unshown_n = 0; // alert over: what was never shown stays un-ACKed
-        watch_refresh(now);
-        ok = draw(NULL);
-    } else {
+    if (is_alert_screen(s_scene.screen)) {
         s_next_blink = now + HA_UI_BLINK_MS;
         ok = draw_alert();
+    } else {
+        // Black screen, watch face or low-battery notice: no alert on screen.
+        s_next_blink = INT64_MAX;
+        s_unshown_n = 0; // alert over: what was never shown stays un-ACKed
+        if (s_scene.screen == HA_SCR_WATCH) watch_refresh(now);
+        ok = draw(NULL);
     }
-    backlight(true, now);
+    backlight(s_scene.screen != HA_SCR_BLANK, now); // idle black: backlight off
     ESP_LOGI(TAG, "screen %s%s", ha_screen_name(s_scene.screen), ok ? "" : " (NOT drawn)");
     return ok;
 }
@@ -301,8 +319,9 @@ static void recover_display(const char *why) {
         ok = ha_display_draw(&s_scene, NULL) == ESP_OK && panel_healthy();
     }
     if (ok) {
-        if (s_backlight) ha_display_backlight(true);
-        else backlight(true, now);
+        const bool want = s_scene.screen != HA_SCR_BLANK;
+        if (want && s_backlight) ha_display_backlight(true); // re-assert after the reset
+        else backlight(want, now);
         ack_unshown();
         if (s_unshown_n == 0) {
             s_display_suspect = false;
@@ -319,8 +338,8 @@ static void recover_display(const char *why) {
 static void on_button(void) {
     int64_t now = now_ms();
 #if CONFIG_HA_UI_DEMO_BUTTON_CYCLE
-    // Demo: watch -> doorbell -> fire -> watch, local only (no radio, no ACK).
-    if (s_pres.state == HA_UI_IDLE) {
+    // Demo: idle -> doorbell -> fire -> idle, local only (no radio, no ACK).
+    if (!ha_ui_state_is_alert(s_pres.state)) {
         apply(ha_presenter_on_alert(&s_pres, HA_EVENT_DOORBELL, now), now);
         return;
     }
@@ -329,22 +348,40 @@ static void on_button(void) {
         return;
     }
 #endif
+#if !CONFIG_HA_UI_IDLE_BLANK
     if (s_pres.state == HA_UI_IDLE) {
         backlight(true, now); // wake the watch face
         return;
     }
+#endif
+    // Alert / notice -> idle; idle black -> watch face; watch face -> black.
     apply(ha_presenter_on_button(&s_pres, now), now);
+}
+
+/* Measure the battery (not during alerts) and show the notice when due. */
+static void battery_check(int64_t now) {
+    s_next_batt_check = now + (int64_t)CONFIG_HA_UI_BATT_CHECK_S * 1000;
+    if (ha_ui_state_is_alert(s_pres.state)) return; // motor current: try next time
+    int mv = battery_mv();
+    ha_batt_mon_update(&s_batt_mon, mv);
+    ESP_LOGI(TAG, "battery: %d mV%s", mv,
+             mv < CONFIG_HA_UI_BATT_NONE_MV ? " (no battery)" : s_batt_mon.low ? " (LOW)" : "");
+    if (!ha_batt_mon_due(&s_batt_mon, now)) return;
+    ha_ui_cmd_t cmd = ha_presenter_on_low_battery(&s_pres, now);
+    if (cmd.screen == HA_UI_KEEP) return; // notice already on screen
+    apply(cmd, now);
+    ha_batt_mon_shown(&s_batt_mon, now);
 }
 
 static void on_timers(int64_t now) {
     apply(ha_presenter_on_tick(&s_pres, now), now);
-    if (s_pres.state != HA_UI_IDLE && now >= s_next_blink) {
+    if (ha_ui_state_is_alert(s_pres.state) && now >= s_next_blink) {
         s_scene.blink = !s_scene.blink;
         draw(NULL);
         s_next_blink += HA_UI_BLINK_MS;
         if (s_next_blink <= now) s_next_blink = now + HA_UI_BLINK_MS; // fell behind
     }
-    if (s_pres.state == HA_UI_IDLE && now >= s_next_watch) {
+    if (s_scene.screen == HA_SCR_WATCH && now >= s_next_watch) {
         int changed = watch_refresh(now);
         if (changed == 2) {
             draw(NULL);
@@ -353,6 +390,7 @@ static void on_timers(int64_t now) {
             draw(&r);
         }
     }
+    if (now >= s_next_batt_check) battery_check(now);
     if (now >= s_next_display_retry) {
         s_next_display_retry = INT64_MAX;
         recover_display("periodic retry");
@@ -366,11 +404,12 @@ static void on_timers(int64_t now) {
 
 static int64_t next_deadline(void) {
     int64_t d = ha_presenter_deadline(&s_pres);
-    if (s_pres.state != HA_UI_IDLE) {
+    if (ha_ui_state_is_alert(s_pres.state)) {
         if (s_next_blink < d) d = s_next_blink;
-    } else if (s_next_watch < d) {
+    } else if (s_scene.screen == HA_SCR_WATCH && s_next_watch < d) {
         d = s_next_watch;
     }
+    if (s_next_batt_check < d) d = s_next_batt_check;
     if (s_backlight_off_at < d) d = s_backlight_off_at;
     if (s_next_display_retry < d) d = s_next_display_retry;
     return d;
@@ -380,8 +419,9 @@ static void ui_task(void *arg) {
     (void)arg;
     int64_t now = now_ms();
     watch_refresh(now);
-    if (draw(NULL) && panel_healthy()) backlight(true, now);
+    if (draw(NULL) && panel_healthy()) backlight(s_scene.screen != HA_SCR_BLANK, now);
     else display_failed(now); // no LCD / init failed: keep retrying in the background
+    if (s_batt_ok) s_next_batt_check = now + 5000; // first battery check soon after boot
     // Outputs are ready: from now on EVENTs are accepted (and ACKed once shown).
     ha_receiver_attach_consumer();
     for (;;) {
@@ -569,9 +609,23 @@ esp_err_t ha_ui_start(void) {
         return ESP_FAIL;
     }
 
-    const ha_presenter_cfg_t pcfg = {CONFIG_HA_UI_FIRE_HOLD_MS, CONFIG_HA_UI_DOORBELL_HOLD_MS};
+    const ha_presenter_cfg_t pcfg = {
+        .fire_hold_ms = CONFIG_HA_UI_FIRE_HOLD_MS,
+        .doorbell_hold_ms = CONFIG_HA_UI_DOORBELL_HOLD_MS,
+#if CONFIG_HA_UI_IDLE_BLANK
+        .idle_blank = true,
+        .watch_show_ms = (uint32_t)CONFIG_HA_UI_WATCH_SHOW_S * 1000u,
+#endif
+        .lowbat_show_ms = (uint32_t)CONFIG_HA_UI_LOWBAT_SHOW_S * 1000u,
+    };
     ha_presenter_init(&s_pres, &pcfg);
-    s_scene.screen = HA_SCR_WATCH;
+    const ha_batt_mon_cfg_t bcfg = {
+        .none_mv = CONFIG_HA_UI_BATT_NONE_MV, .low_mv = CONFIG_HA_UI_BATT_LOW_MV,
+        .ok_mv = CONFIG_HA_UI_BATT_OK_MV, .need = CONFIG_HA_UI_BATT_LOW_COUNT,
+        .repeat_ms = (uint32_t)CONFIG_HA_UI_LOWBAT_REPEAT_S * 1000u,
+    };
+    ha_batt_mon_init(&s_batt_mon, &bcfg);
+    s_scene.screen = ha_presenter_screen(&s_pres); // black (or watch face)
     s_scene.battery_pct = -1;
     if (xTaskCreate(ui_task, "ui", 4096, NULL, 5, NULL) != pdPASS)
         return ESP_ERR_NO_MEM;
@@ -585,9 +639,10 @@ esp_err_t ha_ui_start(void) {
     if (xTaskCreate(pump_task, "ui_pump", 2048, NULL, 5, NULL) != pdPASS)
         return ESP_ERR_NO_MEM;
     ESP_LOGI(TAG, "UI started: display=%s motor=%s button=%s battery=%s; "
-             "hold fire=%dms doorbell=%dms",
+             "hold fire=%dms doorbell=%dms; idle=%s",
              ha_display_ok() ? "ok" : "FAIL", ha_haptic_ok() ? "ok" : "FAIL",
              berr == ESP_OK ? "ok" : "none", s_batt_ok ? "ok" : "not measured",
-             CONFIG_HA_UI_FIRE_HOLD_MS, CONFIG_HA_UI_DOORBELL_HOLD_MS);
+             CONFIG_HA_UI_FIRE_HOLD_MS, CONFIG_HA_UI_DOORBELL_HOLD_MS,
+             pcfg.idle_blank ? "black (button: watch)" : "watch face");
     return ESP_OK;
 }

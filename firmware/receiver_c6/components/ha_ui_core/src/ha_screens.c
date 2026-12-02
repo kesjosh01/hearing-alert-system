@@ -88,11 +88,30 @@ static void draw_fire(const ha_scene_t *s, ha_canvas_t *c, bool doorbell_badge) 
     }
 }
 
+/* Low battery (receiver2 demo drawLowBattery): outlined battery with a small
+ * red charge, then two lines of text. No vibration goes with this screen. */
+static void draw_low_battery(ha_canvas_t *c) {
+    const int x = CX - 48, y = 58;
+    ha_gfx_fill(c, HA_BLACK);
+    for (int i = 0; i < 3; ++i) { // 3 px outline, 90 x 46
+        ha_gfx_rect(c, x + i, y + i, 90 - 2 * i, 1, HA_WHITE);
+        ha_gfx_rect(c, x + i, y + 45 - i, 90 - 2 * i, 1, HA_WHITE);
+        ha_gfx_rect(c, x + i, y + i, 1, 46 - 2 * i, HA_WHITE);
+        ha_gfx_rect(c, x + 89 - i, y + i, 1, 46 - 2 * i, HA_WHITE);
+    }
+    ha_gfx_rect(c, x + 90, y + 13, 8, 20, HA_WHITE); // + terminal
+    ha_gfx_rect(c, x + 6, y + 6, 18, 34, HA_RED);    // what is left
+    ha_gfx_text_center(c, &ha_font_small, "배터리 부족", CX, 150, HA_YELLOW);
+    ha_gfx_text_center(c, &ha_font_small, "충전하세요", CX, 190, HA_WHITE);
+}
+
 void ha_scene_draw(const ha_scene_t *s, ha_canvas_t *c) {
     switch (s->screen) {
     case HA_SCR_DOORBELL: draw_doorbell(s, c); break;
     case HA_SCR_FIRE: draw_fire(s, c, false); break;
     case HA_SCR_FIRE_DOORBELL: draw_fire(s, c, true); break;
+    case HA_SCR_BLANK: ha_gfx_fill(c, HA_BLACK); break;
+    case HA_SCR_LOW_BATTERY: draw_low_battery(c); break;
     case HA_SCR_WATCH:
     default: draw_watch(s, c); break;
     }
@@ -109,6 +128,8 @@ const char *ha_screen_name(ha_screen_t s) {
     case HA_SCR_DOORBELL: return "DOORBELL";
     case HA_SCR_FIRE: return "FIRE";
     case HA_SCR_FIRE_DOORBELL: return "FIRE+DOORBELL";
+    case HA_SCR_BLANK: return "BLANK";
+    case HA_SCR_LOW_BATTERY: return "LOW_BATTERY";
     default: return "?";
     }
 }

@@ -22,7 +22,7 @@ FONT_PATH = "/usr/share/fonts/truetype/nanum/NanumSquareRoundB.ttf"
 # name: (pixel size, characters). Sizes chosen to match the demo's
 # unifont x2 / x3 / x4 text and its x6 clock digits in ink height.
 GLYPH_SETS = {
-    "small": (34, " 0123456789%-월일화수목금토시간없음"),
+    "small": (34, " 0123456789%-월일화수목금토시간없음배터리부족충전하세요"),
     "medium": (54, "초인종"),
     "large": (70, "긴급"),
     "clock": (66, "0123456789:-"),

@@ -2,10 +2,13 @@
  * The receiver's screens, drawn exactly like the 2026-11 breadboard demo
  * (receiver_demo_final.ino): same 240x240 coordinates, colours and icons.
  *
- *   WATCH         date + weekday, HH:MM, battery ring and %      (idle)
+ *   WATCH         date + weekday, HH:MM, battery ring and %
  *   DOORBELL      navy background, yellow bell, "초인종", blinking white rim
  *   FIRE          red/black full-screen blink, warning sign, "긴급"
  *   FIRE_DOORBELL FIRE + a white bell badge: a doorbell arrived during a fire
+ *   BLANK         all black (idle, backlight off; 2026-12-02)
+ *   LOW_BATTERY   battery outline with a little red, "배터리 부족", "충전하세요"
+ *                 (2026-11-30 receiver2 demo drawLowBattery)
  *
  * ha_scene_draw() is clip-safe: call it for each band/dirty rectangle.
  */
@@ -24,6 +27,8 @@ typedef enum {
     HA_SCR_DOORBELL,
     HA_SCR_FIRE,
     HA_SCR_FIRE_DOORBELL,
+    HA_SCR_BLANK,
+    HA_SCR_LOW_BATTERY,
     HA_SCR_COUNT
 } ha_screen_t;
 
