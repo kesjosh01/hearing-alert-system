@@ -13,11 +13,13 @@ static const ha_vib_step_t k_doorbell[] = {
 };
 static const ha_vib_step_t k_fire[] = {{255, 350}, {0, 100}};
 static const ha_vib_step_t k_selftest[] = {{255, 150}};
+static const ha_vib_step_t k_link_lost[] = {{255, 120}, {0, 150}, {255, 120}};
 
 static const ha_vib_pattern_t k_patterns[HA_PAT_COUNT] = {
     [HA_PAT_DOORBELL] = {k_doorbell, sizeof(k_doorbell) / sizeof(k_doorbell[0]), false},
     [HA_PAT_FIRE] = {k_fire, 2, true},
     [HA_PAT_SELFTEST] = {k_selftest, 1, false},
+    [HA_PAT_LINK_LOST] = {k_link_lost, 3, false},
 };
 
 const ha_vib_pattern_t *ha_vib_pattern(ha_pattern_id_t id) {

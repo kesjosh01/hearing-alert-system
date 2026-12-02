@@ -74,6 +74,7 @@ ha_publish_events(ids, 2, results, tokens);   // 순서와 무관하게 FIRE →
 | 중복 생성 방지 | **호출자 책임**입니다. 호출 1회는 항상 새 알림이 됩니다. 매 추론 프레임마다 호출하지 말고, rising edge·재알림 간격·재무장을 ML/상위 제어에서 결정하세요. 같은 소리의 재전송은 내부에서 같은 `(session, seq, id)`로 처리합니다 |
 | 결과 관찰 | `ha_sender_set_status_callback()`이 `ACKED`/`EXPIRED`/`EVICTED`/`CANCELED`를 token과 함께 알려 줍니다. 콜백은 송신 작업에서 실행되므로 블로킹하지 마세요 |
 | 취소 | `ha_cancel_event(token)`. 이미 송신한 이벤트는 C3가 접수했을 수 있습니다 |
+| 수신부 연결 상태 | `ha_sender_set_link_callback()`(2026-12-02). 등록·접속·stale 아님을 만족하면 `true`이고, 바뀔 때마다 송신 작업에서 호출합니다. 로그는 `LINK UP`/`LINK DOWN`입니다. 이 제품 프로젝트에는 LED가 없고, WS2812B 표시는 [`s3_hardware_control`](s3_hardware_control/README.md)에 있습니다 |
 | S3 자체 조명 | `ha_sender_set_local_alert_hook()`. 유효한 ID면 큐 접수 결과와 관계없이 호출자 문맥에서 즉시 호출되고, C3 ACK를 기다리지 않습니다. 이 저장소에는 LED 드라이버가 없습니다 |
 | ACK의 의미 | 수신부(2026-11-17부터 XIAO ESP32-C6)가 그 알림 화면을 LCD로 보냈다는 뜻입니다([수신부 ACK 계약](../receiver_c6/README.md#ack-계약--화면에-뜬-뒤-ack-2026-11-17)). 사용자가 알아챘다는 뜻은 아닙니다. 화면에 못 띄우면 ACK가 오지 않아 재전송이 이어지고, TTL이 지나면 `EXPIRED`가 됩니다 |
 
@@ -106,6 +107,7 @@ cc -std=c11 -Wall -Wextra -Werror -Ifirmware/transmitter_s3/main \
 | 재시도 | 4회 묶음, 실패하면 2s → 4s → … 최대 16s backoff | 기존 4회 묶음·2초를 유지하고 장기 단절에 대비해 backoff를 추가했습니다 |
 | 화재 우선 | 기본 꺼짐. `HA_TX_FIRE_FIRST`를 켜면 다음 활성 이벤트로 가장 오래된 화재를 고름(선점은 하지 않음) | 향후 정책을 위한 경계 |
 | C3 미연결 | 큐에 쌓기만 하고 송신하지 않음. seq도 소비하지 않음 | AP station leave 이벤트 기준 |
+| HELLO 응답 | 등록한 HELLO마다 HELLO_ACK(type 6)로 응답합니다(2026-12-02). 수신부는 이 응답으로 S3 앱이 살아 있는지 확인합니다 | |
 | HELLO 35s 없음 | stale로 표시하고, peer·큐를 유지한 채 backoff로 재전송을 계속함 | 기존 동작 유지 |
 | C3 재접속·IP 변경·재부팅 | 새 HELLO 주소로 갱신하고, 큐와 **S3 세션은 유지**함. 현재 묶음을 즉시 재시작함 | 세션이 바뀌었다고 대기 이벤트를 지우지 않습니다 |
 | 순번 소진 | 새 무작위 세션으로 바꾸고 seq=1부터 시작 | |

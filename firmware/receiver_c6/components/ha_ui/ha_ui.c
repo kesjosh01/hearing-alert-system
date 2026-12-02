@@ -14,6 +14,13 @@
  *                        (bounded; see ha_recovery.h). Independent of `ui`, so
  *                        a hung UI task is caught too.
  *  - ha_haptic (prio 4): plays vibration patterns (ha_haptic.c).
+ *
+ * Link to the S3 (2026-12-02): the receiver reports UP/DOWN edges (ha_link.h)
+ * as EV_LINK. "Connected" is shown for HA_UI_LINK_NOTICE_MS while idle.
+ * "Disconnected"/"not found" stays as the idle screen for as long as the link
+ * is down (also after an alert ends) until the button dismisses it. The link
+ * screens contain no time or date. Alerts always take the screen; a notice
+ * never delays or replaces one.
  */
 #include "ha_ui.h"
 
@@ -50,10 +57,11 @@
 
 static const char *TAG = "ha_ui";
 
-typedef enum { EV_ALERT, EV_BUTTON, EV_RECOVER } ev_type_t;
+typedef enum { EV_ALERT, EV_BUTTON, EV_RECOVER, EV_LINK } ev_type_t;
 typedef struct {
     ev_type_t type;
     ha_alert_t alert;
+    bool link_up; /* EV_LINK */
 } ui_ev_t;
 
 static QueueHandle_t s_q;
@@ -63,6 +71,12 @@ static ha_scene_t s_scene;
 static bool s_backlight;
 static int64_t s_next_blink = INT64_MAX, s_next_watch = 0, s_backlight_off_at = INT64_MAX;
 static uint32_t s_acked, s_not_acked;
+
+/* Link notice state (ui task only, except s_busy which the receiver reads). */
+static int64_t s_notice_until = INT64_MAX;  /* "connected" notice ends */
+static bool s_ever_linked;
+static ha_screen_t s_down_screen = HA_SCR_WATCH; /* idle screen while the link is down */
+static volatile bool s_busy; /* alert on screen or still waiting for it: no link reboot */
 
 /* Alerts accepted but not (yet) on screen. ACKed later if a recovery redraw
  * shows them while they are still represented on the current screen. */
@@ -218,12 +232,14 @@ static bool apply(ha_ui_cmd_t cmd, int64_t now) {
     if (cmd.haptic == HA_HAP_STOP) ha_haptic_stop();
     else if (cmd.haptic >= 0) ha_haptic_play((ha_pattern_id_t)cmd.haptic);
     if (cmd.screen == HA_UI_KEEP) return false;
+    s_notice_until = INT64_MAX; // an alert (or its end) replaces a link notice
     s_scene.screen = (ha_screen_t)cmd.screen;
     s_scene.blink = false; // every alert starts with the demo's first frame
     bool ok;
     if (s_scene.screen == HA_SCR_WATCH) {
         s_next_blink = INT64_MAX;
         s_unshown_n = 0; // alert over: what was never shown stays un-ACKed
+        s_scene.screen = s_down_screen; // link still down: keep saying so
         watch_refresh(now);
         ok = draw(NULL);
     } else {
@@ -316,6 +332,50 @@ static void recover_display(const char *why) {
     }
 }
 
+/* Idle screen (no alert): a link-down screen if one is pending, else the
+ * existing watch face. */
+static void show_idle(int64_t now) {
+    s_notice_until = INT64_MAX;
+    s_scene.screen = s_down_screen;
+    s_scene.blink = false;
+    watch_refresh(now);
+    bool ok = draw(NULL);
+    ESP_LOGI(TAG, "screen %s%s", ha_screen_name(s_scene.screen), ok ? "" : " (NOT drawn)");
+}
+
+static void on_link(bool up) {
+    int64_t now = now_ms();
+    bool never = !s_ever_linked && !up;
+    s_ever_linked |= up;
+    s_down_screen = up ? HA_SCR_WATCH : never ? HA_SCR_LINK_NOT_FOUND : HA_SCR_LINK_LOST;
+    ESP_LOGI(TAG, "base unit %s", up ? "connected" : "NOT connected");
+    if (s_pres.state != HA_UI_IDLE) return; // the alert keeps the screen; shown after it
+#if CONFIG_HA_UI_LINK_LOST_VIBRATE
+    if (!up) ha_haptic_play(HA_PAT_LINK_LOST);
+#endif
+    if (up && CONFIG_HA_UI_LINK_NOTICE_MS > 0) {
+        s_scene.screen = HA_SCR_LINK_OK;
+        s_scene.blink = false;
+        bool ok = draw(NULL);
+        s_notice_until = now + CONFIG_HA_UI_LINK_NOTICE_MS;
+        ESP_LOGI(TAG, "screen %s%s", ha_screen_name(s_scene.screen), ok ? "" : " (NOT drawn)");
+    } else {
+        show_idle(now);
+    }
+    backlight(true, now);
+}
+
+static void link_cb(bool up, void *ctx) {
+    (void)ctx;
+    ui_ev_t ev = {.type = EV_LINK, .link_up = up};
+    if (xQueueSend(s_q, &ev, 0) != pdTRUE) ESP_LOGW(TAG, "UI queue full: link notice dropped");
+}
+
+static bool reboot_guard(void *ctx) {
+    (void)ctx;
+    return !s_busy;
+}
+
 static void on_button(void) {
     int64_t now = now_ms();
 #if CONFIG_HA_UI_DEMO_BUTTON_CYCLE
@@ -330,6 +390,10 @@ static void on_button(void) {
     }
 #endif
     if (s_pres.state == HA_UI_IDLE) {
+        if (s_scene.screen != HA_SCR_WATCH) { // dismiss a link screen
+            s_down_screen = HA_SCR_WATCH;
+            show_idle(now);
+        }
         backlight(true, now); // wake the watch face
         return;
     }
@@ -344,7 +408,8 @@ static void on_timers(int64_t now) {
         s_next_blink += HA_UI_BLINK_MS;
         if (s_next_blink <= now) s_next_blink = now + HA_UI_BLINK_MS; // fell behind
     }
-    if (s_pres.state == HA_UI_IDLE && now >= s_next_watch) {
+    if (s_pres.state == HA_UI_IDLE && now >= s_notice_until) show_idle(now);
+    if (s_pres.state == HA_UI_IDLE && s_scene.screen == HA_SCR_WATCH && now >= s_next_watch) {
         int changed = watch_refresh(now);
         if (changed == 2) {
             draw(NULL);
@@ -373,6 +438,7 @@ static int64_t next_deadline(void) {
     }
     if (s_backlight_off_at < d) d = s_backlight_off_at;
     if (s_next_display_retry < d) d = s_next_display_retry;
+    if (s_notice_until < d) d = s_notice_until;
     return d;
 }
 
@@ -395,9 +461,11 @@ static void ui_task(void *arg) {
         if (xQueueReceive(s_q, &ev, wait) == pdTRUE) {
             if (ev.type == EV_ALERT) on_alert(&ev.alert);
             else if (ev.type == EV_RECOVER) recover_display("alert not on screen");
+            else if (ev.type == EV_LINK) on_link(ev.link_up);
             else on_button();
         }
         on_timers(now_ms());
+        s_busy = s_pres.state != HA_UI_IDLE || s_unshown_n > 0;
     }
 }
 
@@ -575,6 +643,9 @@ esp_err_t ha_ui_start(void) {
     s_scene.battery_pct = -1;
     if (xTaskCreate(ui_task, "ui", 4096, NULL, 5, NULL) != pdPASS)
         return ESP_ERR_NO_MEM;
+    ha_receiver_set_reboot_guard(reboot_guard, NULL);
+    ha_receiver_set_link_callback(link_cb, NULL);
+    if (ha_receiver_link_up()) link_cb(true, NULL); // linked before the UI was ready
 #if CONFIG_HA_RX_ACK_ON_DISPLAY
     if (xTaskCreate(guard_task, "ui_guard", 3072, (void *)(uintptr_t)prior_reboots, 6,
                     &s_guard_task) != pdPASS)

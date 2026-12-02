@@ -64,7 +64,7 @@ idf.py -C firmware/receiver_c6 -B firmware/receiver_c6/build -p C6_PORT flash mo
 idf.py -C firmware/receiver_c6 -B firmware/receiver_c6/build menuconfig   # 핀·시간·시연 옵션
 ```
 
-`sdkconfig.defaults`에서 `CONFIG_PM_ENABLE`, `CONFIG_FREERTOS_USE_TICKLESS_IDLE`, `CONFIG_PM_PROFILING`을 켜고, USB 연결이 Light-sleep을 막지 않게 설정합니다. 이 값들이 꺼져 있으면 컴파일 오류가 나서, 절전 없는 빌드가 만들어지지 않습니다. 부팅 15초 뒤 자동 Light-sleep을 켜며, 그 뒤로 USB 콘솔이 멈출 수 있습니다. 상태는 S3 로그의 `C3_PM`·`C3_STATE`(수신부 상태 보고, 이름 유지)로 확인합니다. 화면이 켜져 있어도 그리는 순간만 깨어나므로 Light-sleep은 유지되지만, 백라이트 전류는 따로 듭니다(`HA_UI_IDLE_BACKLIGHT_OFF_S`).
+`sdkconfig.defaults`에서 `CONFIG_PM_ENABLE`, `CONFIG_FREERTOS_USE_TICKLESS_IDLE`, `CONFIG_PM_PROFILING`을 켜고, USB 연결이 Light-sleep을 막지 않게 설정합니다. 이 값들이 꺼져 있으면 컴파일 오류가 나서, 절전 없는 빌드가 만들어지지 않습니다. 부팅 15초 뒤 자동 Light-sleep을 켜며, 그 뒤로 USB 콘솔이 멈춥니다. ESP32-C6의 USB Serial/JTAG는 Light-sleep 중 통신을 유지하지 못하기 때문입니다(ESP-IDF 5.5 `soc_caps.h`에서 `SOC_USB_SERIAL_JTAG_SUPPORT_LIGHT_SLEEP` 미지원, IDF-6395). 이때 C6 로그가 끊겨도 수신이 실패한 것은 아닙니다. 상태는 S3 로그의 `C3_PM`·`C3_STATE`(수신부 상태 보고, 이름 유지)와 `LINK UP`으로 확인합니다. PC에서 C6 로그를 계속 봐야 할 때는 `HA_C6_USB_LOG=1 ./tools/flash.sh c6`로 플래시합니다. 이 빌드는 USB 호스트가 연결된 동안만 Light-sleep을 막고, 배터리로 동작할 때는 제품 빌드와 똑같이 절전합니다. USB 전원으로 전류를 측정할 때는 쓰지 않습니다. 화면이 켜져 있어도 그리는 순간만 깨어나므로 Light-sleep은 유지되지만, 백라이트 전류는 따로 듭니다(`HA_UI_IDLE_BACKLIGHT_OFF_S`).
 
 ## 화면과 진동 (데모 디자인 유지)
 
@@ -91,6 +91,33 @@ PC 시험이 그린 실제 화면 데이터입니다(회색 바깥은 원형 LCD
 - **시각:** S3가 TIME_SYNC를 보내면 그 시각(KST, `HA_UI_UTC_OFFSET_MIN`=540)을 씁니다. **지금 S3에는 시각 출처가 없어서**, 기본 빌드에서는 데모의 "시간 없음 / --:--" 화면이 나옵니다. 데모처럼 빌드 시각으로 시계를 돌리려면 `HA_UI_DEMO_BUILD_TIME=y`(+`HA_UI_DEMO_BUILD_TIME_OFFSET_S`, 데모의 `UPLOAD_OFFSET_SEC`)를 켭니다. 진짜 시각이 아니므로 시연용으로만 씁니다.
 - **배터리:** 분압 저항값이 확인되지 않아 기본은 측정하지 않고 "--%"를 표시합니다. 저항 두 개가 같으면 `HA_UI_BATT_DIVIDER_X100=200`으로 켭니다. 0%·100% 전압은 `HA_UI_BATT_EMPTY_MV`(3300)·`HA_UI_BATT_FULL_MV`(4200)이며 직선으로 환산합니다(실제 배터리 곡선은 측정 후 조정).
 - **시연 모드:** `HA_UI_DEMO_BUTTON_CYCLE=y`이면 데모처럼 버튼으로 워치페이스 → 초인종 → 긴급 → 워치페이스를 넘깁니다. S3 없이 화면·진동만 보여 주는 용도이며 ACK와 관계없습니다.
+
+## 본체 연결 표시와 자동 복구 (2026-12-02)
+
+![연결 화면 미리보기](../../docs/test_results/evidence/c6_link_screens_2026-12-02.png)
+
+PC 시험이 그린 화면 데이터입니다. 왼쪽부터 연결됨, 연결 끊김, 부팅 뒤 본체를 찾지 못함입니다. 시각·날짜는 넣지 않습니다.
+
+"연결됨"은 Wi-Fi IP가 있고 **S3가 최근 35초 안에 응답**(HELLO_ACK, EVENT, TIME_SYNC)한 상태입니다. S3는 HELLO마다 HELLO_ACK로 답합니다([프로토콜](../../docs/communication/README.md#3-전송-형식과-수신-검사)). 판정은 이식 가능한 `ha_link`(공통 코어, 호스트 시험 포함)가 맡습니다.
+
+| 상황 | C6 화면·진동 | 기준 (menuconfig) |
+| --- | --- | --- |
+| 연결됨 | "본체와 연결되었습니다" 3초 표시 후 평상시 화면 | `HA_UI_LINK_NOTICE_MS` 3000 |
+| 연결 끊김 | "본체와 연결이 끊겼습니다"를 연결이 돌아올 때까지 유지, 짧은 진동 2회 | S3 응답 없음 35초(`HA_RX_LINK_LOST_MS`) 또는 Wi-Fi 끊김 5초(`HA_RX_LINK_WIFI_GRACE_MS`) |
+| 부팅 뒤 본체 없음 | "본체를 찾을 수 없습니다" 유지, 진동 2회 | 부팅 20초(`HA_RX_LINK_BOOT_GRACE_MS`) |
+| 알림 중 상태 변화 | 알림 화면 유지. 알림이 끝나면 끊김 화면을 보여 줌 | — |
+
+버튼을 누르면 끊김 화면을 닫고 평상시 화면으로 돌아갑니다. 진동은 `HA_UI_LINK_LOST_VIBRATE`로 끕니다. 청각장애 사용자는 수신이 끊긴 것을 소리로 알 수 없어서 기본으로 켜 두었습니다.
+
+자동 복구는 다음 순서로 진행합니다.
+
+1. Wi-Fi가 끊기면 처음 3번은 바로 다시 접속합니다. 그 뒤로는 1초부터 두 배씩 늘려 최대 10초 간격으로 시도합니다(`HA_RX_WIFI_RETRY_MAX_MS`). S3가 꺼져 있을 때 스캔이 반복되며 배터리를 쓰는 것을 줄이려는 값이며, 측정값은 아닙니다.
+2. Wi-Fi는 붙어 있는데 S3가 응답하지 않으면 60초마다 Wi-Fi를 끊고 다시 접속합니다(`HA_RX_LINK_RECONNECT_S`). DHCP 주소나 소켓 상태가 꼬인 경우를 대비한 것입니다.
+3. 5분 동안 연결이 돌아오지 않으면 C6를 재시작합니다(`HA_RX_LINK_REBOOT_S`). 알림이 화면에 있거나 화면 전송을 기다리는 중에는 미룹니다. 연속 2회까지만 하며(`HA_RX_LINK_MAX_REBOOTS`, RTC 메모리 보관), 다시 연결되면 횟수를 초기화합니다. S3가 꺼져 있기만 한 경우 재부팅이 반복되지 않습니다.
+
+S3는 재시작하지 않습니다. S3를 재부팅하면 RAM 대기열의 알림이 사라지고, 접속을 다시 시도하는 쪽은 수신부이기 때문입니다.
+
+로그: `STA got IP; sending HELLO, waiting for the S3 to answer` → `LINK UP: S3 base unit answered` → `ha_ui: screen LINK_OK`. 끊기면 `LINK DOWN (DOWN): Wi-Fi up but the S3 is silent` 또는 `S3 Wi-Fi not joined`가 찍힙니다.
 
 ## ACK 계약 — 화면에 뜬 뒤 ACK (2026-11-17)
 

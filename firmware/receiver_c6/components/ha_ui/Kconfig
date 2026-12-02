@@ -132,6 +132,25 @@ menu "Hearing Alert C6 UI (display / vibration / button)"
         bool "Short vibration at boot (self test)"
         default y
 
+    config HA_UI_LINK_NOTICE_MS
+        int "'본체와 연결되었습니다' screen duration [ms] (0 = not shown)"
+        range 0 30000
+        default 3000
+        help
+            2026-12-02. Shown when the link to the S3 comes up while no alert
+            is showing. The "disconnected" / "not found" screen has no timer:
+            it stays as the idle screen while the link is down (also after an
+            alert ends) until the link returns or the button dismisses it.
+            Alerts always replace these screens. No time or date is shown.
+
+    config HA_UI_LINK_LOST_VIBRATE
+        bool "Two short pulses when the link to the base unit is lost"
+        default y
+        help
+            A hearing-impaired user cannot hear that the watch stopped
+            receiving; this cue tells them alerts may not arrive. Not played
+            while an alert is active.
+
     config HA_UI_IDLE_BACKLIGHT_OFF_S
         int "Watch face: backlight off after [s] idle (0 = always on, like the demo)"
         default 0

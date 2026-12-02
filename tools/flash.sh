@@ -8,6 +8,7 @@ usage() {
   ./tools/flash.sh                         S3와 C6 자동 식별 후 두 보드 플래시
   ./tools/flash.sh s3|c6 [포트]             한 보드만 플래시 (포트 생략 시 자동 검색)
   HA_S3_MODEL=domestic_overfit_20261119 ./tools/flash.sh   이전 과적합 S3 + C6 플래시
+  HA_C6_USB_LOG=1 ./tools/flash.sh c6     USB 연결 중 C6 로그가 끊기지 않는 시험용 C6
   ./tools/flash.sh --build-only [both|s3|c6]   USB 없이 빌드
   ./tools/flash.sh --monitor s3|c6 포트      플래시 후 로그 열기 (종료 Ctrl+])
 HELP
@@ -50,10 +51,18 @@ case "$s3_model" in
     *) fail "알 수 없는 HA_S3_MODEL: $s3_model" ;;
 esac
 
+c6_usb_log=${HA_C6_USB_LOG:-0}
+[[ $c6_usb_log == 0 || $c6_usb_log == 1 ]] || fail "HA_C6_USB_LOG는 0 또는 1입니다."
+
 run_idf() {
     local board=$1 build_dir=ml_c6
     local -a options=()
     shift
+    if [[ $board == c6 && $c6_usb_log == 1 ]]; then
+        # Separate build dir: sdkconfig defaults only apply to a fresh sdkconfig.
+        build_dir=ml_c6_usb_log
+        options=(-D "SDKCONFIG_DEFAULTS=sdkconfig.defaults;sdkconfig.usb_log")
+    fi
     if [[ $board == s3 ]]; then
         build_dir=$s3_build
         options=(-D "HA_S3_MODEL=$s3_model")
@@ -123,6 +132,7 @@ if [[ $action == flash ]]; then
     printf '\n로그 확인 (저장소 루트에서 보드별 터미널로 실행)\n'
     for board in "${boards[@]}"; do
         if [[ $board == s3 ]]; then printf 'HA_S3_MODEL=%q ' "$s3_model"; fi
+        if [[ $board == c6 && $c6_usb_log == 1 ]]; then printf 'HA_C6_USB_LOG=1 '; fi
         printf './tools/flash.sh --monitor %s %q\n' "$board" "${ports[$board]}"
     done
 fi

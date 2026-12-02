@@ -49,6 +49,42 @@ static void warn_icon(ha_canvas_t *c, int x, int y, uint16_t col, uint16_t mark)
     ha_gfx_circle(c, x, y + 30, 7, mark);        // "!" dot
 }
 
+/* Stroke of width w from (x0,y0) to (x1,y1) with round ends (two triangles). */
+static void thick_line(ha_canvas_t *c, int x0, int y0, int x1, int y1, int w, uint16_t col) {
+    double dx = x1 - x0, dy = y1 - y0, len = sqrt(dx * dx + dy * dy);
+    if (len <= 0) return;
+    int ox = (int)lround(-dy / len * w / 2.0), oy = (int)lround(dx / len * w / 2.0);
+    ha_gfx_triangle(c, x0 + ox, y0 + oy, x1 + ox, y1 + oy, x1 - ox, y1 - oy, col);
+    ha_gfx_triangle(c, x0 + ox, y0 + oy, x1 - ox, y1 - oy, x0 - ox, y0 - oy, col);
+    ha_gfx_circle(c, x0, y0, w / 2, col);
+    ha_gfx_circle(c, x1, y1, w / 2, col);
+}
+
+#define LINK_ICON_Y 74
+#define LINK_LINE1_Y 142
+#define LINK_LINE2_Y 175
+
+static void draw_link(const ha_scene_t *s, ha_canvas_t *c) {
+    ha_gfx_fill(c, HA_BLACK);
+    const char *l1, *l2;
+    if (s->screen == HA_SCR_LINK_OK) {
+        ha_gfx_circle(c, CX, LINK_ICON_Y, 38, HA_GREEN);
+        thick_line(c, CX - 18, LINK_ICON_Y + 1, CX - 5, LINK_ICON_Y + 14, 9, HA_WHITE);
+        thick_line(c, CX - 5, LINK_ICON_Y + 14, CX + 19, LINK_ICON_Y - 12, 9, HA_WHITE);
+        l1 = "본체와";
+        l2 = "연결되었습니다";
+    } else {
+        ha_gfx_circle(c, CX, LINK_ICON_Y, 38, HA_ORANGE);
+        ha_gfx_round_rect(c, CX - 5, LINK_ICON_Y - 24, 11, 32, 5, HA_BLACK); // "!" bar
+        ha_gfx_circle(c, CX, LINK_ICON_Y + 19, 6, HA_BLACK);                  // "!" dot
+        bool never = s->screen == HA_SCR_LINK_NOT_FOUND;
+        l1 = never ? "본체를 찾을 수" : "본체와 연결이";
+        l2 = never ? "없습니다" : "끊겼습니다";
+    }
+    ha_gfx_text_center(c, &ha_font_notice, l1, CX, LINK_LINE1_Y, HA_WHITE);
+    ha_gfx_text_center(c, &ha_font_notice, l2, CX, LINK_LINE2_Y, HA_WHITE);
+}
+
 static void draw_watch(const ha_scene_t *s, ha_canvas_t *c) {
     arc_init();
     ha_gfx_fill(c, HA_BLACK);
@@ -93,6 +129,9 @@ void ha_scene_draw(const ha_scene_t *s, ha_canvas_t *c) {
     case HA_SCR_DOORBELL: draw_doorbell(s, c); break;
     case HA_SCR_FIRE: draw_fire(s, c, false); break;
     case HA_SCR_FIRE_DOORBELL: draw_fire(s, c, true); break;
+    case HA_SCR_LINK_OK:
+    case HA_SCR_LINK_LOST:
+    case HA_SCR_LINK_NOT_FOUND: draw_link(s, c); break;
     case HA_SCR_WATCH:
     default: draw_watch(s, c); break;
     }
@@ -109,6 +148,9 @@ const char *ha_screen_name(ha_screen_t s) {
     case HA_SCR_DOORBELL: return "DOORBELL";
     case HA_SCR_FIRE: return "FIRE";
     case HA_SCR_FIRE_DOORBELL: return "FIRE+DOORBELL";
+    case HA_SCR_LINK_OK: return "LINK_OK";
+    case HA_SCR_LINK_LOST: return "LINK_LOST";
+    case HA_SCR_LINK_NOT_FOUND: return "LINK_NOT_FOUND";
     default: return "?";
     }
 }

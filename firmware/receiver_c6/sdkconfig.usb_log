@@ -1,0 +1,8 @@
+# Overlay for bench debugging over USB (HA_C6_USB_LOG=1 ./tools/flash.sh c6).
+# The ESP32-C6 USB Serial/JTAG stops working during light-sleep (ESP-IDF 5.5
+# soc_caps.h: SOC_USB_SERIAL_JTAG_SUPPORT_LIGHT_SLEEP not set, IDF-6395), so the
+# product build's log stalls once auto light-sleep starts 15 s after boot.
+# With this option the C6 holds a no-light-sleep lock only while a USB host is
+# connected; on battery it sleeps exactly like the product build. Do not use
+# it for current measurements taken over USB.
+CONFIG_USJ_NO_AUTO_LS_ON_CONNECTION=y

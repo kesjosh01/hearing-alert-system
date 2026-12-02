@@ -4,6 +4,7 @@
  * With preview_dir, every screen is also written as a PPM image for review.
  * Not a substitute for checking the real LCD/motor.
  */
+#include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -123,6 +124,12 @@ static void test_patterns(void) {
     const ha_vib_pattern_t *f = ha_vib_pattern(HA_PAT_FIRE);
     CHECK(f && f->repeat && f->steps[0].ms == 350 && f->steps[1].ms == 100);
     CHECK(!ha_vib_pattern(HA_PAT_SELFTEST)->repeat);
+    // Link-lost cue: short, never repeating, clearly unlike doorbell (5) / fire (loop).
+    const ha_vib_pattern_t *ll = ha_vib_pattern(HA_PAT_LINK_LOST);
+    CHECK(ll && !ll->repeat && ll->n == 3);
+    unsigned on = 0;
+    for (unsigned i = 0; i < ll->n; ++i) if (ll->steps[i].duty) ++on;
+    CHECK_EQ(on, 2);
     CHECK(ha_vib_pattern(HA_PAT_COUNT) == NULL);
 }
 
@@ -250,6 +257,9 @@ static void test_scenes(const char *preview_dir) {
         {"fire_b", {HA_SCR_FIRE, true, "", "", 0}},
         {"fire_doorbell_a", {HA_SCR_FIRE_DOORBELL, false, "", "", 0}},
         {"fire_doorbell_b", {HA_SCR_FIRE_DOORBELL, true, "", "", 0}},
+        {"link_ok", {HA_SCR_LINK_OK, false, "", "", 0}},
+        {"link_lost", {HA_SCR_LINK_LOST, false, "", "", 0}},
+        {"link_not_found", {HA_SCR_LINK_NOT_FOUND, false, "", "", 0}},
     };
     for (size_t i = 0; i < sizeof(k) / sizeof(k[0]); ++i) {
         CHECK(bands_match(&k[i].s, 20));
@@ -275,6 +285,41 @@ static void test_scenes(const char *preview_dir) {
     CHECK_EQ(g_full[125 * HA_LCD_W + 90], HA_ORANGE);
     render_full(&k[6].s, false);
     CHECK_EQ(g_full[40 * HA_LCD_W + 186], HA_WHITE); // badge
+    // Link notices (2026-12-02).
+    render_full(&k[8].s, false);
+    CHECK_EQ(g_full[74 * HA_LCD_W + 85], HA_GREEN);  // icon disc
+    CHECK_EQ(g_full[88 * HA_LCD_W + 115], HA_WHITE); // check stroke
+    CHECK_EQ(g_full[5 * HA_LCD_W + 120], HA_BLACK);
+    render_full(&k[9].s, false);
+    CHECK_EQ(g_full[74 * HA_LCD_W + 85], HA_ORANGE);
+    CHECK_EQ(g_full[64 * HA_LCD_W + 120], HA_BLACK); // "!" bar
+    CHECK(strcmp(ha_screen_name(HA_SCR_LINK_NOT_FOUND), "LINK_NOT_FOUND") == 0);
+}
+
+/* Every notice line fits the round glass at its row (2 px margin). */
+static void test_link_text_fits(void) {
+    struct { const char *t; int cy; } lines[] = {
+        {"본체와", 142}, {"연결되었습니다", 175}, {"본체와 연결이", 142}, {"끊겼습니다", 175},
+        {"본체를 찾을 수", 142}, {"없습니다", 175},
+    };
+    for (size_t i = 0; i < sizeof(lines) / sizeof(lines[0]); ++i) {
+        int x1, y1, w, h;
+        ha_gfx_text_bounds(&ha_font_notice, lines[i].t, &x1, &y1, &w, &h);
+        CHECK(w > 0 && h > 10);
+        // Worst row of the ink box (farthest from the centre).
+        int dy1 = lines[i].cy - h / 2 - 120, dy2 = lines[i].cy + h / 2 - 120;
+        int dy = abs(dy1) > abs(dy2) ? abs(dy1) : abs(dy2);
+        double half_chord = sqrt(118.0 * 118.0 - (double)dy * dy);
+        CHECK(w / 2.0 < half_chord - 10); // stays clear of the battery ring area too
+        // Every character exists in the generated font.
+        const unsigned char *p = (const unsigned char *)lines[i].t;
+        while (*p) {
+            uint32_t cp;
+            if (*p < 0x80) cp = *p++;
+            else { cp = (uint32_t)((p[0] & 0x0F) << 12 | (p[1] & 0x3F) << 6 | (p[2] & 0x3F)); p += 3; }
+            CHECK(ha_font_find(&ha_font_notice, cp) != NULL);
+        }
+    }
 }
 
 static void test_recovery(void) {
@@ -322,6 +367,7 @@ int main(int argc, char **argv) {
     test_recovery();
     test_font_and_text();
     test_scenes(argc > 1 ? argv[1] : NULL);
+    test_link_text_fits();
     printf("%s: %d checks, %d failed\n", g_fail ? "HA_UI_HOST_TESTS_FAIL" : "HA_UI_HOST_TESTS_PASS",
            g_checks, g_fail);
     return g_fail ? 1 : 0;

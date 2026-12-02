@@ -75,6 +75,20 @@ ha_clock_state_t ha_receiver_get_time(int64_t *utc_ms, uint32_t *uncertainty_ms)
 
 void ha_receiver_get_stats(ha_rx_stats_t *out);
 
+/* Link to the S3 base unit (2026-12-02, see ha_link.h): UP = Wi-Fi joined AND
+ * the S3 answered (HELLO_ACK / EVENT / TIME_SYNC) recently. The callback runs
+ * in the receiver housekeeping task on every UP/DOWN edge; it must not block
+ * (post to the UI queue). */
+typedef void (*ha_receiver_link_cb_t)(bool up, void *ctx);
+void ha_receiver_set_link_callback(ha_receiver_link_cb_t cb, void *ctx);
+bool ha_receiver_link_up(void);
+
+/* Last-resort restart when the link stays down (CONFIG_HA_RX_LINK_REBOOT_S) is
+ * only done while this returns true (e.g. no alert on screen). Must not block.
+ * Without a guard the restart is always allowed. */
+typedef bool (*ha_receiver_reboot_guard_t)(void *ctx);
+void ha_receiver_set_reboot_guard(ha_receiver_reboot_guard_t guard, void *ctx);
+
 #ifdef __cplusplus
 }
 #endif

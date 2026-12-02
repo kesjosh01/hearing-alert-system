@@ -26,6 +26,9 @@ GLYPH_SETS = {
     "medium": (54, "초인종"),
     "large": (70, "긴급"),
     "clock": (66, "0123456789:-"),
+    # 2026-12-02 link notices: "본체와 / 연결되었습니다", "본체와 연결이 / 끊겼습니다",
+    # "본체를 찾을 수 / 없습니다".
+    "notice": (26, " 본체와연결되었습니다이끊겼를찾을수없"),
 }
 
 HERE = os.path.dirname(os.path.abspath(__file__))

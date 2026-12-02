@@ -52,7 +52,7 @@ size_t ha_v1_encode(const ha_v1_frame_t *f, uint8_t out[HA_V1_LEN]) {
 }
 
 static bool v1_type_known(uint8_t t) {
-    return t >= HA_MSG_HELLO && t <= HA_MSG_POWER_STATE;
+    return t >= HA_MSG_HELLO && t <= HA_MSG_HELLO_ACK;
 }
 
 ha_decode_result_t ha_v1_decode(const uint8_t *buf, size_t len, ha_v1_frame_t *out) {
@@ -104,6 +104,10 @@ ha_decode_result_t ha_time_sync_decode(const uint8_t *buf, size_t len, ha_time_s
 
 bool ha_v1_hello_fields_valid(const ha_v1_frame_t *f) {
     return f->type == HA_MSG_HELLO && f->seq == 0 && f->value == 0;
+}
+
+bool ha_v1_hello_ack_fields_valid(const ha_v1_frame_t *f, uint32_t rx_session) {
+    return f->type == HA_MSG_HELLO_ACK && f->seq == 0 && f->value == rx_session;
 }
 
 bool ha_v1_event_fields_valid(const ha_v1_frame_t *f) {
