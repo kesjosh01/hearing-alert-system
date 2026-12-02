@@ -19,16 +19,17 @@ C6 연결 단계에서 확인된 코드 결함은 없었다. 호스트 시험과
 2. **수신부 연결 감시 `ha_link`(공통 코어):** Wi-Fi IP와 최근 35초 안의 S3 응답이 모두 있어야 "연결"로 판정한다. Wi-Fi가 5초 이내로 끊겼다 붙는 것은 허용한다. 끊기면 재접속(60초마다), 5분 뒤 재시작(연속 2회까지, 알림 중에는 미룸)을 요청한다.
 3. **C6:** 연결되면 "본체와 연결되었습니다"를 3초 띄운다. 끊기면 "본체와 연결이 끊겼습니다"를, 부팅 뒤 못 찾으면 "본체를 찾을 수 없습니다"를 띄우고, 연결이 돌아오거나 버튼을 누를 때까지 유지한다. 끊길 때는 짧은 진동 2회를 준다. 미연결 중에는 HELLO를 2초마다 보낸다. Wi-Fi 재접속에 backoff(최대 10초)를 넣었다. 시각·날짜는 이 화면에 넣지 않는다.
 4. **S3:** HELLO마다 HELLO_ACK로 답하고, `ha_sender_set_link_callback()`과 `LINK UP/DOWN` 로그를 추가했다. LED 빌드(`s3_hardware_control`)는 연결 시 흰색 3번 깜빡임, 미연결 평상시는 호박색, 연결 평상시는 초록으로 표시한다. 파랑은 초인종 표시와 겹쳐서 쓰지 않았다. 제품 `transmitter_s3`에는 LED 드라이버가 없어 로그만 남긴다.
-5. **시험 도구:** `HA_C6_USB_LOG=1 ./tools/flash.sh c6`는 USB가 연결된 동안만 C6 Light-sleep을 막는 시험용 빌드다(`firmware/receiver_c6/sdkconfig.usb_log`).
+5. **평상시 화면:** 시계·날짜를 빼고 배터리 링과 큰 숫자 %만 표시한다(사용자 요청, 제품에 시각 출처 없음). 배터리를 측정하지 않는 기본 설정에서는 회색 "--%"가 보인다. 시계 관련 함수·옵션·날짜 글꼴을 삭제했다.
+6. **시험 도구:** `HA_C6_USB_LOG=1 ./tools/flash.sh c6`는 USB가 연결된 동안만 C6 Light-sleep을 막는 시험용 빌드다(`firmware/receiver_c6/sdkconfig.usb_log`).
 
 ## 보드 없이 확인한 것
 
 | 검증 | 결과 |
 | --- | --- |
 | 통신 코어 PC 시험 `bash firmware/common/ha_comm/test/host/run_tests.sh` | `HA_COMM_HOST_TESTS_PASS: 799 checks, 0 failed` (기존 735). HELLO_ACK 벡터·필드 규칙, 연결 판정(응답 필요, 35초 무응답, Wi-Fi 5초 허용, 부팅 20초), 재접속 주기, 재시작 한도·알림 중 연기·연결 시 초기화 |
-| UI 코어 PC 시험 `bash firmware/receiver_c6/components/ha_ui_core/test/host/run_tests.sh` | `HA_UI_HOST_TESTS_PASS: 201 checks, 0 failed` (기존 141). 연결 화면 3종의 띠 단위 그리기 일치, 원형 화면 안에 글자가 들어가는지, 글리프 존재 여부, 끊김 진동 패턴. 기존 글리프는 재생성 후 바이트 단위로 동일 |
+| UI 코어 PC 시험 `bash firmware/receiver_c6/components/ha_ui_core/test/host/run_tests.sh` | `HA_UI_HOST_TESTS_PASS: 192 checks, 0 failed` (기존 141, 시계 시험 삭제 후). 배터리만 있는 평상시 화면(위쪽에 글자 없음)과 연결 화면 3종의 띠 단위 그리기 일치, 원형 화면 안에 글자가 들어가는지, 글리프 존재 여부, 끊김 진동 패턴. 기존 글리프는 재생성 후 바이트 단위로 동일 |
 | S3 판정 정책 PC 시험 | `HA_DETECTION_HOST_TESTS_PASS` (변경 없음) |
-| 빌드 (ESP-IDF v5.5.5) | 모두 성공, 프로젝트 코드 경고 없음. 제품 S3 915,568 B, LED S3 933,296 B, C6 897,888 B(수정 전 887,696 B, 1MB 앱 파티션의 86%). `./tools/flash.sh --build-only c6`와 `HA_C6_USB_LOG=1` 변형 모두 성공, 시험용만 `CONFIG_USJ_NO_AUTO_LS_ON_CONNECTION=y`임을 sdkconfig로 확인 |
+| 빌드 (ESP-IDF v5.5.5) | 모두 성공, 프로젝트 코드 경고 없음. 제품 S3 915,568 B, LED S3 933,296 B, C6 889,472 B(수정 전 887,696 B, 1MB 앱 파티션의 85%; 시계 글꼴 삭제로 연결 기능 추가분이 거의 상쇄됨). `./tools/flash.sh --build-only c6`와 `HA_C6_USB_LOG=1` 변형 모두 성공, 시험용만 `CONFIG_USJ_NO_AUTO_LS_ON_CONNECTION=y`임을 sdkconfig로 확인 |
 | 화면 미리보기 | [evidence/c6_link_screens_2026-12-02.png](evidence/c6_link_screens_2026-12-02.png) |
 
 S3 빌드는 이 작업 환경에서 Espressif 컴포넌트 레지스트리 접속이 막혀 있었다. 그래서 `esp-tflite-micro` v1.3.5와 `esp-nn` v1.5.0을 GitHub 태그에서 받아 `override_path`로 지정한 **임시 사본**에서 빌드했다. 저장소의 `dependencies.lock`·매니페스트는 바꾸지 않았다.

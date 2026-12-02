@@ -85,22 +85,21 @@ static void draw_link(const ha_scene_t *s, ha_canvas_t *c) {
     ha_gfx_text_center(c, &ha_font_notice, l2, CX, LINK_LINE2_Y, HA_WHITE);
 }
 
-static void draw_watch(const ha_scene_t *s, ha_canvas_t *c) {
+/* Idle: the demo's battery ring plus the percentage in large digits. */
+static void draw_idle(const ha_scene_t *s, ha_canvas_t *c) {
     arc_init();
     ha_gfx_fill(c, HA_BLACK);
     arc_dots(c, ARC_DOTS, HA_DGRAY); // track
-    char pct[8];
     if (s->battery_pct >= 0) {
         int p = s->battery_pct > 100 ? 100 : s->battery_pct;
         // Same dot count as the demo loop: a = 0, 1.5, ... <= 360 * p / 100.
         arc_dots(c, (int)((360.0 * p / 100.0) / 1.5) + 1, HA_GREEN);
+        char pct[8];
         snprintf(pct, sizeof(pct), "%d%%", p);
-        ha_gfx_text_center(c, &ha_font_small, pct, CX, 198, HA_GREEN);
+        ha_gfx_text_center(c, &ha_font_digits, pct, CX, CY, HA_GREEN);
     } else {
-        ha_gfx_text_center(c, &ha_font_small, "--%", CX, 198, HA_DGRAY);
+        ha_gfx_text_center(c, &ha_font_digits, "--%", CX, CY, HA_GRAY); // not measured
     }
-    ha_gfx_text_center(c, &ha_font_small, s->date, CX, 88, HA_WHITE);
-    ha_gfx_text_center(c, &ha_font_clock, s->time, CX, 138, HA_WHITE);
 }
 
 static void draw_doorbell(const ha_scene_t *s, ha_canvas_t *c) {
@@ -132,19 +131,14 @@ void ha_scene_draw(const ha_scene_t *s, ha_canvas_t *c) {
     case HA_SCR_LINK_OK:
     case HA_SCR_LINK_LOST:
     case HA_SCR_LINK_NOT_FOUND: draw_link(s, c); break;
-    case HA_SCR_WATCH:
-    default: draw_watch(s, c); break;
+    case HA_SCR_IDLE:
+    default: draw_idle(s, c); break;
     }
-}
-
-ha_rect_t ha_scene_watch_text_rect(void) {
-    // Date (cy 88) and clock (cy 138); kept inside the battery ring (r >= 109).
-    return (ha_rect_t){22, 66, 196, 100};
 }
 
 const char *ha_screen_name(ha_screen_t s) {
     switch (s) {
-    case HA_SCR_WATCH: return "WATCH";
+    case HA_SCR_IDLE: return "IDLE";
     case HA_SCR_DOORBELL: return "DOORBELL";
     case HA_SCR_FIRE: return "FIRE";
     case HA_SCR_FIRE_DOORBELL: return "FIRE+DOORBELL";

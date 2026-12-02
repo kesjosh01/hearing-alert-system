@@ -11,8 +11,8 @@
  *   doorbell      + fire      -> doorbell stops at once, FIRE (+ bell badge)
  *   fire          + doorbell  -> fire keeps going, bell badge added
  *   same kind again (S3 re-alert) -> pattern restarts, hold time extended
- *   button during an alert    -> back to the watch face, vibration off
- *   hold time over            -> back to the watch face, vibration off
+ *   button during an alert    -> back to the idle screen, vibration off
+ *   hold time over            -> back to the idle screen, vibration off
  */
 #pragma once
 
@@ -78,20 +78,6 @@ ha_ui_cmd_t ha_presenter_on_tick(ha_presenter_t *p, int64_t now_ms);
 /* Next time on_tick() must run (INT64_MAX = none). */
 int64_t ha_presenter_deadline(const ha_presenter_t *p);
 ha_screen_t ha_presenter_screen(const ha_presenter_t *p);
-
-/* ---- watch face text ---- */
-/* utc_ms -> "HH:MM" and "M월 D일 요일" at the given UTC offset (minutes).
- * Pure arithmetic (no TZ database); Korea has no DST. */
-void ha_watch_format(int64_t utc_ms, int utc_offset_min, char time_out[8], char date_out[32]);
-/* Text shown while no valid time exists. */
-void ha_watch_format_unknown(char time_out[8], char date_out[32]);
-/* Milliseconds until the displayed minute changes. */
-int64_t ha_watch_ms_to_next_minute(int64_t utc_ms, int utc_offset_min);
-
-/* DEMO ONLY: __DATE__ ("Nov 17 2026") + __TIME__ ("14:02:33"), taken as local
- * time at utc_offset_min, -> UTC ms. False if the strings do not parse. */
-bool ha_watch_build_time_utc(const char *date, const char *time, int utc_offset_min,
-                             int64_t *utc_ms);
 
 /* Battery voltage [mV] -> 0..100 % (linear between empty and full). */
 int ha_battery_pct(int mv, int empty_mv, int full_mv);

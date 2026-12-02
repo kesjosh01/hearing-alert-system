@@ -24,10 +24,9 @@ typedef struct {
     const uint8_t *bits;
 } ha_font_t;
 
-extern const ha_font_t ha_font_small;  /* 34px: date, weekday, battery %, "시간 없음" */
 extern const ha_font_t ha_font_medium; /* 54px: "초인종" */
 extern const ha_font_t ha_font_large;  /* 70px: "긴급" */
-extern const ha_font_t ha_font_clock;  /* 66px digits: clock */
+extern const ha_font_t ha_font_digits; /* 66px "0-9 - %": battery on the idle screen */
 extern const ha_font_t ha_font_notice; /* 26px: link notices (connected / lost / not found) */
 
 /* NULL if the code point was not generated. */
