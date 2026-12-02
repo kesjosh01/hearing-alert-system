@@ -25,6 +25,66 @@ menu "Hearing Alert C6 receiver (XIAO ESP32-C6)"
             (11 dBm) to work around that board's auth timeouts; that value was
             measured on the SuperMini only and is not carried over to the C6.
 
+    menu "Link to the S3 base unit (2026-12-02)"
+        config HA_RX_HELLO_FAST_MS
+            int "HELLO period while not linked [ms]"
+            range 500 10000
+            default 2000
+            help
+                While the S3 has not answered (HELLO_ACK), HELLO is repeated
+                this often so "connected" shows within seconds of joining.
+                Once linked, the normal HA_HELLO_INTERVAL_MS (10 s) applies.
+
+        config HA_RX_LINK_LOST_MS
+            int "Link lost after no S3 frame for [ms]"
+            range 5000 600000
+            default 35000
+            help
+                Same value as the S3's HA_PEER_STALE_MS by default: about three
+                unanswered HELLOs at the 10 s interval.
+
+        config HA_RX_LINK_WIFI_GRACE_MS
+            int "Tolerated Wi-Fi drop before reporting the link lost [ms]"
+            range 0 60000
+            default 5000
+
+        config HA_RX_LINK_BOOT_GRACE_MS
+            int "Report 'not connected' if no link this long after boot [ms]"
+            range 5000 600000
+            default 20000
+
+        config HA_RX_LINK_RECONNECT_S
+            int "Force a Wi-Fi rejoin every [s] while Wi-Fi is up but the S3 is silent (0 = off)"
+            range 0 3600
+            default 60
+
+        config HA_RX_LINK_REBOOT_S
+            int "Restart the receiver after this long without a link [s] (0 = off)"
+            range 0 86400
+            default 300
+            help
+                Last resort against a stuck Wi-Fi/IP stack. Never while an alert
+                is on screen or vibrating; at most HA_RX_LINK_MAX_REBOOTS times
+                in a row (counter kept across the restart, cleared once the link
+                is up again), so an S3 that is simply off does not cause a
+                reboot loop.
+
+        config HA_RX_LINK_MAX_REBOOTS
+            int "Consecutive link restarts before giving up"
+            range 0 10
+            default 2
+
+        config HA_RX_WIFI_RETRY_MAX_MS
+            int "Longest pause between Wi-Fi join attempts [ms]"
+            range 0 60000
+            default 10000
+            help
+                The first three attempts after a drop are immediate, then the
+                pause doubles from 1 s up to this value. Saves battery while the
+                S3 is off; also the longest extra delay before the receiver
+                notices an S3 that was switched back on.
+    endmenu
+
     config HA_RX_ALERT_QUEUE_LEN
         int "Accepted-alert queue length (to the UI consumer)"
         range 2 32

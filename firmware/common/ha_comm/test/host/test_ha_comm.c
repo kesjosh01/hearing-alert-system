@@ -12,6 +12,7 @@
 
 #include "ha_config.h"
 #include "ha_events.h"
+#include "ha_link.h"
 #include "ha_proto.h"
 #include "ha_rx.h"
 #include "ha_rx_pending.h"
@@ -105,6 +106,180 @@ static void test_error_vectors(void) {
     CHECK(ha_v1_hello_fields_valid(&h));
     h.seq = 1;
     CHECK(!ha_v1_hello_fields_valid(&h));
+}
+
+/* 2026-12-02 HELLO_ACK (S3 -> receiver): type 6, seq 0, value = receiver session. */
+static void test_hello_ack_codec(void) {
+    uint8_t want[32], got[HA_V1_LEN];
+    CHECK_EQ(hex_to_bytes("48 41 01 06 12 34 56 78 00 00 00 00 0A BC DE F0", want), 16);
+    ha_v1_frame_t f = {HA_MSG_HELLO_ACK, 0x12345678u, 0, 0x0ABCDEF0u};
+    ha_v1_encode(&f, got);
+    CHECK(memcmp(want, got, 16) == 0);
+    ha_v1_frame_t d;
+    CHECK_EQ(ha_v1_decode(want, 16, &d), HA_DEC_OK);
+    CHECK_EQ(d.type, HA_MSG_HELLO_ACK);
+    CHECK(ha_v1_hello_ack_fields_valid(&d, 0x0ABCDEF0u));
+    CHECK(!ha_v1_hello_ack_fields_valid(&d, 0x0ABCDEF1u)); // answers another boot
+    d.seq = 1;
+    CHECK(!ha_v1_hello_ack_fields_valid(&d, 0x0ABCDEF0u));
+    ha_v1_frame_t e = {HA_MSG_EVENT, 1, 0, 0x0ABCDEF0u};
+    CHECK(!ha_v1_hello_ack_fields_valid(&e, 0x0ABCDEF0u));
+    want[3] = 7; // next unassigned type is still rejected
+    CHECK_EQ(ha_v1_decode(want, 16, &d), HA_DEC_ERR_TYPE);
+}
+
+static ha_link_cfg_t link_cfg(void) {
+    ha_link_cfg_t c = {35000, 5000, 20000, 60000, 300000, 2};
+    return c;
+}
+
+static void test_link_connect_and_lose(void) {
+    ha_link_cfg_t c = link_cfg();
+    ha_link_t l;
+    ha_link_init(&l, &c, 0, 0);
+    ha_link_action_t a = ha_link_poll(&l, 0, true);
+    CHECK(!a.became_up && !a.became_down && !a.reconnect && !a.reboot);
+    CHECK_EQ(l.state, HA_LINK_SEARCHING);
+    CHECK_EQ(ha_link_deadline(&l), 20000);
+
+    // Wi-Fi alone is not a link: the S3 must answer.
+    ha_link_wifi(&l, true, 1000);
+    a = ha_link_poll(&l, 1000, true);
+    CHECK(!a.became_up);
+    ha_link_heard(&l, 1500);
+    a = ha_link_poll(&l, 1500, true);
+    CHECK(a.became_up);
+    CHECK_EQ(l.state, HA_LINK_UP);
+    a = ha_link_poll(&l, 1600, true);
+    CHECK(!a.became_up); // edge reported once
+    CHECK_EQ(ha_link_deadline(&l), 1500 + 35000 + 1);
+
+    // Refreshes keep it up; silence for > lost_after drops it.
+    ha_link_heard(&l, 11500);
+    CHECK(!ha_link_poll(&l, 46500, true).became_down);
+    a = ha_link_poll(&l, 46501, true);
+    CHECK(a.became_down);
+    CHECK_EQ(l.state, HA_LINK_DOWN);
+    CHECK_EQ(l.unlinked_since, 46501);
+    CHECK(!ha_link_poll(&l, 46502, true).became_down);
+
+    // Comes back as soon as the S3 answers again.
+    ha_link_heard(&l, 50000);
+    a = ha_link_poll(&l, 50000, true);
+    CHECK(a.became_up);
+    CHECK_EQ(l.ups, 2);
+    CHECK_EQ(l.downs, 1);
+}
+
+static void test_link_wifi_grace(void) {
+    ha_link_cfg_t c = link_cfg();
+    ha_link_t l;
+    ha_link_init(&l, &c, 0, 0);
+    ha_link_wifi(&l, true, 0);
+    ha_link_heard(&l, 100);
+    CHECK(ha_link_poll(&l, 100, true).became_up);
+
+    // A short drop (re-association) does not flap the screen.
+    ha_link_wifi(&l, false, 1000);
+    CHECK_EQ(ha_link_deadline(&l), 6000);
+    CHECK(!ha_link_poll(&l, 5999, true).became_down);
+    ha_link_wifi(&l, true, 3000);
+    ha_link_heard(&l, 3500);
+    CHECK(!ha_link_poll(&l, 7000, true).became_down);
+    CHECK_EQ(l.state, HA_LINK_UP);
+
+    // A long drop does.
+    ha_link_wifi(&l, false, 10000);
+    CHECK(!ha_link_poll(&l, 14999, true).became_down);
+    CHECK(ha_link_poll(&l, 15000, true).became_down);
+
+    // A frame arriving while Wi-Fi is down cannot raise the link.
+    ha_link_heard(&l, 15100);
+    CHECK(!ha_link_poll(&l, 15100, true).became_up);
+    ha_link_wifi(&l, true, 16000);
+    CHECK(ha_link_poll(&l, 16000, true).became_up);
+}
+
+static void test_link_boot_without_s3(void) {
+    ha_link_cfg_t c = link_cfg();
+    ha_link_t l;
+    ha_link_init(&l, &c, 0, 0);
+    CHECK(!ha_link_poll(&l, 19999, true).became_down);
+    ha_link_action_t a = ha_link_poll(&l, 20000, true);
+    CHECK(a.became_down);
+    CHECK_EQ(l.state, HA_LINK_DOWN);
+    CHECK_EQ(l.unlinked_since, 0); // outage counted from boot
+
+    // Wi-Fi down: no forced reconnect (the driver keeps retrying by itself).
+    a = ha_link_poll(&l, 60000, true);
+    CHECK(!a.reconnect);
+    CHECK_EQ(ha_link_deadline(&l), 120000);
+
+    // Reboot after 5 min of outage, at most twice in a row.
+    a = ha_link_poll(&l, 299999, true);
+    CHECK(!a.reboot);
+    a = ha_link_poll(&l, 300000, true);
+    CHECK(a.reboot);
+    CHECK_EQ(l.reboots, 1);
+
+    // After the reboot (counter restored) the second one comes 5 min later...
+    ha_link_init(&l, &c, 0, 1);
+    a = ha_link_poll(&l, 300000, true);
+    CHECK(a.reboot);
+    CHECK_EQ(l.reboots, 2);
+    // ...and then never again until the link was UP once.
+    ha_link_init(&l, &c, 0, 2);
+    CHECK(!ha_link_poll(&l, 600000, true).reboot);
+    CHECK_EQ(ha_link_deadline(&l), 660000); // only the reconnect timer remains
+    ha_link_wifi(&l, true, 600000);
+    ha_link_heard(&l, 600100);
+    CHECK(ha_link_poll(&l, 600100, true).became_up);
+    CHECK_EQ(l.reboots, 0); // budget refilled
+}
+
+static void test_link_reconnect_and_reboot_inhibit(void) {
+    ha_link_cfg_t c = link_cfg();
+    ha_link_t l;
+    ha_link_init(&l, &c, 0, 0);
+    ha_link_wifi(&l, true, 0);
+    ha_link_heard(&l, 0);
+    CHECK(ha_link_poll(&l, 0, true).became_up);
+    CHECK(ha_link_poll(&l, 35001, true).became_down); // Wi-Fi up, S3 silent
+
+    // Forced reconnect every 60 s while Wi-Fi is up but the S3 stays silent.
+    CHECK(!ha_link_poll(&l, 95000, true).reconnect);
+    CHECK(ha_link_poll(&l, 95001, true).reconnect);
+    CHECK(!ha_link_poll(&l, 95002, true).reconnect);
+    CHECK(ha_link_poll(&l, 155001, true).reconnect);
+    CHECK_EQ(l.reconnects, 2);
+
+    // A due reboot waits while an alert is on screen.
+    CHECK(!ha_link_poll(&l, 335001, false).reboot);
+    CHECK_EQ(l.reboots, 0);
+    CHECK(ha_link_poll(&l, 340000, true).reboot);
+
+    // Disabled options never fire.
+    c.reconnect_every_ms = 0;
+    c.reboot_after_ms = 0;
+    ha_link_init(&l, &c, 0, 0);
+    ha_link_wifi(&l, true, 0);
+    ha_link_action_t a = ha_link_poll(&l, 10000000, true);
+    CHECK(a.became_down && !a.reconnect && !a.reboot);
+    CHECK_EQ(ha_link_deadline(&l), INT64_MAX);
+}
+
+static void test_tx_hello_ack_needs_valid_hello(void) {
+    // The S3 answers only HELLOs it registers; the rule lives in ha_tx_on_hello().
+    ha_tx_config_t cfg;
+    ha_tx_default_config(&cfg);
+    cfg.peer_port = 4210;
+    ha_tx_t tx;
+    ha_tx_init(&tx, &cfg, 0x12345678u);
+    ha_v1_frame_t h = {HA_MSG_HELLO, 0x0ABCDEF0u, 0, 0};
+    CHECK(ha_tx_on_hello(&tx, &h, 1, 4210, 0) != HA_HELLO_INVALID);
+    CHECK_EQ(ha_tx_on_hello(&tx, &h, 1, 4211, 0), HA_HELLO_INVALID); // wrong port
+    h.seq = 3;
+    CHECK_EQ(ha_tx_on_hello(&tx, &h, 1, 4210, 0), HA_HELLO_INVALID);
 }
 
 static void test_time_sync_codec(void) {
@@ -705,6 +880,12 @@ int main(void) {
     test_doc_vectors();
     test_error_vectors();
     test_time_sync_codec();
+    test_hello_ack_codec();
+    test_link_connect_and_lose();
+    test_link_wifi_grace();
+    test_link_boot_without_s3();
+    test_link_reconnect_and_reboot_inhibit();
+    test_tx_hello_ack_needs_valid_hello();
     test_registry();
     test_tx_basic_and_ack_matching();
     test_tx_retransmit_and_backoff();

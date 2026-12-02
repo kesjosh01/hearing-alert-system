@@ -74,6 +74,50 @@
 #define HA_PEER_STALE_MS 35000
 #endif
 
+/* ---- Receiver link monitor (2026-12-02, design defaults, not measured) ----
+ * Values come from the C6 Kconfig ("Hearing Alert C6 receiver"). */
+#ifdef CONFIG_HA_RX_HELLO_FAST_MS
+#define HA_HELLO_FAST_MS CONFIG_HA_RX_HELLO_FAST_MS
+#else
+#define HA_HELLO_FAST_MS 2000 /* HELLO period while the link is not UP */
+#endif
+
+#ifdef CONFIG_HA_RX_LINK_LOST_MS
+#define HA_LINK_LOST_MS CONFIG_HA_RX_LINK_LOST_MS
+#else
+#define HA_LINK_LOST_MS HA_PEER_STALE_MS /* symmetric with the S3 stale timer */
+#endif
+
+#ifdef CONFIG_HA_RX_LINK_WIFI_GRACE_MS
+#define HA_LINK_WIFI_GRACE_MS CONFIG_HA_RX_LINK_WIFI_GRACE_MS
+#else
+#define HA_LINK_WIFI_GRACE_MS 5000
+#endif
+
+#ifdef CONFIG_HA_RX_LINK_BOOT_GRACE_MS
+#define HA_LINK_BOOT_GRACE_MS CONFIG_HA_RX_LINK_BOOT_GRACE_MS
+#else
+#define HA_LINK_BOOT_GRACE_MS 20000
+#endif
+
+#ifdef CONFIG_HA_RX_LINK_RECONNECT_S
+#define HA_LINK_RECONNECT_MS ((uint32_t)CONFIG_HA_RX_LINK_RECONNECT_S * 1000u)
+#else
+#define HA_LINK_RECONNECT_MS 60000u
+#endif
+
+#ifdef CONFIG_HA_RX_LINK_REBOOT_S
+#define HA_LINK_REBOOT_MS ((uint32_t)CONFIG_HA_RX_LINK_REBOOT_S * 1000u)
+#else
+#define HA_LINK_REBOOT_MS 300000u
+#endif
+
+#ifdef CONFIG_HA_RX_LINK_MAX_REBOOTS
+#define HA_LINK_MAX_REBOOTS CONFIG_HA_RX_LINK_MAX_REBOOTS
+#else
+#define HA_LINK_MAX_REBOOTS 2
+#endif
+
 /* ---- S3 sender (design defaults) ---- */
 #ifdef CONFIG_HA_TX_QUEUE_CAPACITY
 #define HA_TX_QUEUE_CAPACITY CONFIG_HA_TX_QUEUE_CAPACITY

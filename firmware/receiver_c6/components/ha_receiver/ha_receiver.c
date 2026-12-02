@@ -24,11 +24,13 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "esp_attr.h"
 #include "esp_event.h"
 #include "esp_log.h"
 #include "esp_netif.h"
 #include "esp_pm.h"
 #include "esp_random.h"
+#include "esp_system.h"
 #include "esp_timer.h"
 #include "esp_wifi.h"
 #include "driver/gpio.h"
@@ -40,6 +42,7 @@
 #include "nvs_flash.h"
 
 #include "ha_config.h"
+#include "ha_link.h"
 #include "ha_proto.h"
 #include "ha_rx_pending.h"
 
@@ -63,6 +66,7 @@ static const char *TAG = "ha_receiver";
 
 #define GOT_IP_BIT BIT0
 #define HELLO_DUE_BIT BIT1
+#define LINK_BIT BIT2 /* wake housekeeping: Wi-Fi edge or first S3 frame while not linked */
 
 static EventGroupHandle_t s_bits;
 static QueueHandle_t s_alert_q;
@@ -77,6 +81,21 @@ static uint32_t s_rx_session; /* receiver boot session (HELLO session field) */
 static int s_fd = -1;
 static struct sockaddr_in s_ap;
 static uint32_t s_not_accepted_logged;
+
+/* Link to the S3 (ha_link.h). s_link is guarded by s_state_lock. */
+static ha_link_t s_link;
+static ha_receiver_link_cb_t s_link_cb;
+static void *s_link_ctx;
+static ha_receiver_reboot_guard_t s_reboot_guard;
+static void *s_reboot_ctx;
+static volatile bool s_link_up;
+static esp_timer_handle_t s_rejoin_timer;
+static uint32_t s_wifi_fails; /* consecutive drops without an IP (event loop task) */
+
+/* Consecutive link restarts, kept across esp_restart(). */
+#define LINK_RTC_MAGIC 0x484C4E4Bu /* "HLNK" */
+static RTC_NOINIT_ATTR uint32_t s_rtc_link_magic;
+static RTC_NOINIT_ATTR uint32_t s_rtc_link_reboots;
 
 static int64_t now_ms(void) { return esp_timer_get_time() / 1000; }
 static void send_v1(uint8_t type, uint32_t session, uint32_t seq, uint32_t value);
@@ -133,6 +152,27 @@ bool ha_receiver_oldest_undisplayed(int64_t *since) {
     (void)since;
     return false;
 #endif
+}
+
+void ha_receiver_set_link_callback(ha_receiver_link_cb_t cb, void *ctx) {
+    s_link_ctx = ctx;
+    s_link_cb = cb;
+}
+
+bool ha_receiver_link_up(void) { return s_link_up; }
+
+void ha_receiver_set_reboot_guard(ha_receiver_reboot_guard_t guard, void *ctx) {
+    s_reboot_ctx = ctx;
+    s_reboot_guard = guard;
+}
+
+/* Any valid frame from the S3 proves its application is alive. */
+static void link_heard(void) {
+    xSemaphoreTake(s_state_lock, portMAX_DELAY);
+    ha_link_heard(&s_link, now_ms());
+    bool up = s_link.state == HA_LINK_UP;
+    xSemaphoreGive(s_state_lock);
+    if (!up) xEventGroupSetBits(s_bits, LINK_BIT); // report "connected" now
 }
 
 ha_clock_state_t ha_receiver_get_time(int64_t *utc_ms, uint32_t *uncertainty_ms) {
@@ -262,6 +302,7 @@ static void handle_time(const uint8_t *buf, int n) {
     xSemaphoreTake(s_state_lock, portMAX_DELAY);
     ha_time_apply_t r = ha_clock_apply(&s_clock, &m, now_ms());
     xSemaphoreGive(s_state_lock);
+    link_heard();
     ESP_LOGI(TAG, "TIME_SYNC seq=%" PRIu32 " %s", m.seq,
              r == HA_TIME_APPLIED ? "applied" : "ignored (old)");
 }
@@ -294,31 +335,84 @@ static void rx_task(void *arg) {
             ESP_LOGD(TAG, "drop len=%d: %s", n, ha_decode_result_name(dr));
             continue;
         }
-        if (f.type == HA_MSG_EVENT) handle_event(&f);
+        if (f.type == HA_MSG_EVENT) {
+            link_heard();
+            handle_event(&f);
+        } else if (f.type == HA_MSG_HELLO_ACK) {
+            if (ha_v1_hello_ack_fields_valid(&f, s_rx_session)) link_heard();
+            else ESP_LOGD(TAG, "HELLO_ACK for another receiver boot ignored");
+        }
         // HELLO/ACK/PM/POWER are receiver->S3 only: wrong direction, ignored.
     }
 }
 
 /* ---------------------------------------------------------- housekeeping */
 
+static int64_t min64(int64_t a, int64_t b) { return a < b ? a : b; }
+
+static void link_reboot(uint8_t reboots) {
+    ESP_LOGE(TAG, "LINK: no S3 for %d s -> restarting the receiver (%u/%d in a row)",
+             CONFIG_HA_RX_LINK_REBOOT_S, reboots, CONFIG_HA_RX_LINK_MAX_REBOOTS);
+    s_rtc_link_magic = LINK_RTC_MAGIC;
+    s_rtc_link_reboots = reboots;
+    vTaskDelay(pdMS_TO_TICKS(200)); // let the log go out
+    esp_restart();
+}
+
+static void report_link(bool up, ha_link_state_t st) {
+    s_link_up = up;
+    if (up) {
+        s_rtc_link_reboots = 0;
+        ESP_LOGI(TAG, "LINK UP: S3 base unit answered");
+    } else {
+        ESP_LOGW(TAG, "LINK DOWN (%s): %s", ha_link_state_name(st),
+                 (xEventGroupGetBits(s_bits) & GOT_IP_BIT) ? "Wi-Fi up but the S3 is silent"
+                                                            : "S3 Wi-Fi not joined");
+    }
+    ha_receiver_link_cb_t cb = s_link_cb;
+    if (cb) cb(up, s_link_ctx);
+}
+
+/* HELLO (fast while not linked), status reports, link monitor, auto light-sleep. */
 static void housekeeping_task(void *arg) {
     (void)arg;
     bool light_sleep = false;
+    int64_t next_hello = 0, next_report = 0;
     for (;;) {
         int64_t now = now_ms();
-        TickType_t wait = pdMS_TO_TICKS(HA_HELLO_INTERVAL_MS);
-        if (!light_sleep) {
-            int64_t left = CONFIG_HA_RX_LIGHT_SLEEP_DELAY_MS - now;
-            if (left <= 0) {
-                configure_pm(true);
-                light_sleep = true;
-                ESP_LOGI(TAG, "auto light-sleep enabled; USB console may pause (see S3 log C3_PM)");
-            } else if (left < HA_HELLO_INTERVAL_MS) {
-                wait = pdMS_TO_TICKS(left);
-            }
+        if (!light_sleep && now >= CONFIG_HA_RX_LIGHT_SLEEP_DELAY_MS) {
+            configure_pm(true);
+            light_sleep = true;
+            ESP_LOGI(TAG, "auto light-sleep enabled; USB console may pause (see S3 log C3_PM)");
         }
-        if (xEventGroupGetBits(s_bits) & GOT_IP_BIT) {
+        bool ip = xEventGroupGetBits(s_bits) & GOT_IP_BIT;
+
+        ha_receiver_reboot_guard_t guard = s_reboot_guard;
+        bool may_reboot = !guard || guard(s_reboot_ctx);
+        xSemaphoreTake(s_state_lock, portMAX_DELAY);
+        ha_link_wifi(&s_link, ip, now);
+        ha_link_action_t act = ha_link_poll(&s_link, now, may_reboot);
+        ha_link_state_t st = s_link.state;
+        uint8_t reboots = s_link.reboots;
+        int64_t link_due = ha_link_deadline(&s_link);
+        xSemaphoreGive(s_state_lock);
+        if (act.became_up) {
+            report_link(true, st);
+            next_hello = now + HA_HELLO_INTERVAL_MS; // HELLO_ACK just proved the path
+        }
+        if (act.became_down) report_link(false, st);
+        if (act.reconnect) {
+            ESP_LOGW(TAG, "LINK: Wi-Fi up but no S3 answer -> rejoining");
+            s_wifi_fails = 0;
+            esp_wifi_disconnect(); // the disconnect event joins again at once
+        }
+        if (act.reboot) link_reboot(reboots);
+
+        if (ip && now >= next_hello) {
             send_v1(HA_MSG_HELLO, s_rx_session, 0, 0);
+            next_hello = now + (st == HA_LINK_UP ? HA_HELLO_INTERVAL_MS : HA_HELLO_FAST_MS);
+        }
+        if (ip && now >= next_report) {
             wifi_ps_type_t ps = WIFI_PS_NONE;
             esp_wifi_get_ps(&ps);
             send_v1(HA_MSG_POWER_STATE, s_rx_session, light_sleep ? 1 : 0, (uint32_t)ps);
@@ -327,8 +421,19 @@ static void housekeeping_task(void *arg) {
             if (light_sleep && get_sleep_counts(&slept, &rejected))
                 send_v1(HA_MSG_PM_STATS, s_rx_session, slept, rejected);
 #endif
+            next_report = now + HA_HELLO_INTERVAL_MS;
         }
-        xEventGroupWaitBits(s_bits, HELLO_DUE_BIT, pdTRUE, pdFALSE, wait);
+
+        int64_t due = link_due;
+        if (ip) due = min64(due, min64(next_hello, next_report));
+        if (!light_sleep) due = min64(due, CONFIG_HA_RX_LIGHT_SLEEP_DELAY_MS);
+        TickType_t wait = portMAX_DELAY;
+        if (due != INT64_MAX) {
+            int64_t left = due - now_ms();
+            wait = left > 0 ? pdMS_TO_TICKS(left) + 1 : 0;
+        }
+        EventBits_t got = xEventGroupWaitBits(s_bits, HELLO_DUE_BIT | LINK_BIT, pdTRUE, pdFALSE, wait);
+        if (got & HELLO_DUE_BIT) next_hello = next_report = 0; // new IP: HELLO immediately
     }
 }
 
@@ -361,20 +466,47 @@ static esp_err_t board_rf_switch_init(void) {
     return ESP_OK;
 }
 
+static void join(void) {
+    esp_err_t err = esp_wifi_connect(); // non-blocking; result arrives as an event
+    if (err != ESP_OK) ESP_LOGW(TAG, "connect: %s", esp_err_to_name(err));
+}
+
+static void rejoin_timer_cb(void *arg) {
+    (void)arg;
+    join();
+}
+
+/* First three attempts at once, then 1 s, 2 s, 4 s ... up to the configured
+ * maximum: the S3 may simply be off, and every attempt is a scan. */
+static uint32_t rejoin_delay_ms(uint32_t fails) {
+    if (fails <= 3) return 0;
+    uint32_t shift = fails - 4 > 16 ? 16 : fails - 4;
+    uint32_t d = 1000u << shift;
+    return d > CONFIG_HA_RX_WIFI_RETRY_MAX_MS ? CONFIG_HA_RX_WIFI_RETRY_MAX_MS : d;
+}
+
 static void net_event(void *arg, esp_event_base_t base, int32_t id, void *data) {
     (void)arg;
+    if (base == WIFI_EVENT && id == WIFI_EVENT_STA_START) join();
     if (base == WIFI_EVENT && id == WIFI_EVENT_STA_DISCONNECTED) {
         xEventGroupClearBits(s_bits, GOT_IP_BIT);
+        xEventGroupSetBits(s_bits, LINK_BIT);
         const wifi_event_sta_disconnected_t *e = data;
-        ESP_LOGW(TAG, "STA disconnected reason=%u rssi=%d", e->reason, e->rssi);
-    }
-    if (base == WIFI_EVENT && (id == WIFI_EVENT_STA_START || id == WIFI_EVENT_STA_DISCONNECTED)) {
-        esp_err_t err = esp_wifi_connect(); // non-blocking; result arrives as an event
-        if (err != ESP_OK) ESP_LOGW(TAG, "connect: %s", esp_err_to_name(err));
+        uint32_t delay = rejoin_delay_ms(++s_wifi_fails);
+        if (s_wifi_fails <= 4 || s_wifi_fails % 10 == 0)
+            ESP_LOGW(TAG, "STA disconnected reason=%u rssi=%d; rejoin in %" PRIu32 " ms (try %" PRIu32
+                     ")", e->reason, e->rssi, delay, s_wifi_fails);
+        if (delay == 0 || !s_rejoin_timer) {
+            join();
+        } else {
+            esp_timer_stop(s_rejoin_timer); // harmless if not running
+            esp_timer_start_once(s_rejoin_timer, (uint64_t)delay * 1000u);
+        }
     }
     if (base == IP_EVENT && id == IP_EVENT_STA_GOT_IP) {
-        xEventGroupSetBits(s_bits, GOT_IP_BIT | HELLO_DUE_BIT); // HELLO immediately
-        ESP_LOGI(TAG, "STA got IP; sending HELLO");
+        s_wifi_fails = 0;
+        xEventGroupSetBits(s_bits, GOT_IP_BIT | HELLO_DUE_BIT | LINK_BIT); // HELLO immediately
+        ESP_LOGI(TAG, "STA got IP; sending HELLO, waiting for the S3 to answer");
     }
 }
 
@@ -458,6 +590,21 @@ esp_err_t ha_receiver_start(void) {
     ha_clock_config_t ccfg;
     ha_clock_default_config(&ccfg);
     ha_clock_init(&s_clock, &ccfg);
+    esp_reset_reason_t why = esp_reset_reason();
+    uint8_t prior_reboots = 0;
+    if (why == ESP_RST_SW && s_rtc_link_magic == LINK_RTC_MAGIC &&
+        s_rtc_link_reboots <= CONFIG_HA_RX_LINK_MAX_REBOOTS)
+        prior_reboots = (uint8_t)s_rtc_link_reboots;
+    s_rtc_link_magic = LINK_RTC_MAGIC;
+    s_rtc_link_reboots = prior_reboots;
+    if (prior_reboots)
+        ESP_LOGW(TAG, "started after link restart %u/%d", prior_reboots,
+                 CONFIG_HA_RX_LINK_MAX_REBOOTS);
+    ha_link_cfg_t lcfg;
+    ha_link_default_config(&lcfg);
+    ha_link_init(&s_link, &lcfg, now_ms(), prior_reboots);
+    const esp_timer_create_args_t targs = {.callback = rejoin_timer_cb, .name = "ha_rejoin"};
+    if (esp_timer_create(&targs, &s_rejoin_timer) != ESP_OK) s_rejoin_timer = NULL;
     s_rx_session = esp_random();
     s_ap = (struct sockaddr_in){.sin_family = AF_INET, .sin_port = htons(HA_UDP_PORT)};
     inet_pton(AF_INET, HA_AP_IP_STR, &s_ap.sin_addr);

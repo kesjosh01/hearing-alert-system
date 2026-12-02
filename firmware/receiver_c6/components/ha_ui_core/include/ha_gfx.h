@@ -32,6 +32,7 @@ extern "C" {
 #define HA_YELLOW 0xFFE0u
 #define HA_ORANGE 0xFD20u
 #define HA_DGRAY 0x2104u
+#define HA_GRAY 0x7BEFu
 #define HA_NAVY 0x000Fu
 
 typedef struct {

@@ -65,6 +65,9 @@ v1 소리 수신기는 FIRE_ALARM·DOORBELL 두 ID만 처리한다. TEST는 양 
 | ACK=3 | 수신부 → S3 | 받은 EVENT 값 복사 | 받은 EVENT 값 복사 | 받은 EVENT 값 복사 |
 | PM_STATS=4 | 수신부 → S3 | 수신부 부팅 세션 | SDK Light-sleep 성공 횟수 | 거절 횟수 |
 | POWER_STATE=5 | 수신부 → S3 | 수신부 부팅 세션 | auto Light-sleep 설정 0/1 | Wi-Fi MIN_MODEM=1 |
+| HELLO_ACK=6 | S3 → 수신부 | S3 부팅 세션 | 0 | 응답 대상 HELLO의 수신부 부팅 세션 |
+
+**HELLO_ACK(2026-12-02 추가):** S3는 등록한 HELLO마다 HELLO_ACK로 답한다. 수신부는 value가 자기 부팅 세션과 같을 때만 인정한다. 이 응답이나 EVENT·TIME_SYNC를 최근 35초 안에 받았고 Wi-Fi IP가 있으면 "본체와 연결됨"으로 판단한다. Wi-Fi 접속만으로는 S3 앱이 살아 있다는 증거가 되지 않기 때문이다. 연결되지 않은 동안에는 HELLO를 2초마다, 연결된 뒤에는 10초마다 보낸다. 이전 수신부는 type 6을 미등록 종류로 폐기하므로 EVENT·ACK 경로는 그대로 호환된다. 다만 새 수신부와 이전 S3를 함께 쓰면 HELLO_ACK가 오지 않아 연결 끊김으로 표시되므로 두 보드를 함께 갱신한다. 판정 규칙은 [`ha_link.h`](../../firmware/common/ha_comm/include/ha_link.h)에 있다.
 
 선택 기능인 v2 TIME_SYNC(28바이트)는 [ha_comm](../../firmware/common/ha_comm/README.md#v2-time_sync-신규-확장-선택-기능)에 정의돼 있으며 v1 알림 경로에 영향을 주지 않는다.
 
@@ -94,6 +97,7 @@ v1 소리 수신기는 FIRE_ALARM·DOORBELL 두 ID만 처리한다. TEST는 양 
 | FIRE_ALARM ACK | `48 41 01 03 12 34 56 78 00 00 00 01 00 00 01 00` | type=3, EVENT의 session·seq·ID 일치 |
 | DOORBELL EVENT | `48 41 01 02 12 34 56 78 00 00 00 02 00 00 01 01` | version=1, type=2, session=305419896, seq=2, event_id=257 (DOORBELL) |
 | DOORBELL ACK | `48 41 01 03 12 34 56 78 00 00 00 02 00 00 01 01` | type=3, EVENT의 session·seq·ID 일치 |
+| HELLO_ACK | `48 41 01 06 12 34 56 78 00 00 00 00 0A BC DE F0` | type=6, S3 session=305419896, seq=0, 수신부 세션=0x0ABCDEF0 |
 
 잘못된 메시지 예시는 FIRE_ALARM EVENT를 기준으로 아래처럼 바꾼다. 변경 후 전체 바이트열이 시험 입력이며 오프셋은 0부터다.
 
