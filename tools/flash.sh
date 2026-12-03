@@ -54,9 +54,9 @@ case "$s3_project" in
     product) projects[s3]=transmitter_s3; s3_prefix=ml_s3; s3_label="transmitter_s3 (LED 없음, 소리 감지 + 통신)" ;;
     *) fail "알 수 없는 HA_S3_PROJECT: $s3_project (hardware 또는 product)" ;;
 esac
-s3_model=${HA_S3_MODEL:-domestic_alarm_full_20261201}
+s3_model=${HA_S3_MODEL:-domestic_alarm_full_20261203}
 case "$s3_model" in
-    domestic_alarm_full_20261201) s3_suffix=_domestic_alarm_full_20261201 ;;
+    domestic_alarm_full_20261203|domestic_alarm_full_20261201) s3_suffix=_$s3_model ;;
     domestic_siren_20261201) s3_suffix=_domestic_siren_20261201 ;;
     native40_r06_v1) s3_suffix= ;;
     domestic_overfit_20261119) s3_suffix=_domestic_overfit ;;

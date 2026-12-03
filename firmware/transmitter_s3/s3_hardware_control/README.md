@@ -1,6 +1,6 @@
 # T7 S3 하드웨어 제어 펌웨어
 
-LILYGO T7 S3 v1.2에서 INMP441 마이크의 오디오를 수집하고, `domestic_alarm_full_20261201` 모델로 소리를 분류해 WS2812B LED 색상으로 표시하는 ESP-IDF 펌웨어입니다. 팀 프로젝트의 기존 SoftAP/UDP 송신기도 시작하므로 웨어러블 수신기로 이벤트를 전달합니다.
+LILYGO T7 S3 v1.2에서 INMP441 마이크의 오디오를 수집하고, `domestic_alarm_full_20261203` 모델로 소리를 분류해 WS2812B LED 색상으로 표시하는 ESP-IDF 펌웨어입니다. 팀 프로젝트의 기존 SoftAP/UDP 송신기도 시작하므로 웨어러블 수신기로 이벤트를 전달합니다.
 
 ## 하드웨어 연결
 
@@ -63,14 +63,14 @@ idf.py -p COM포트 flash monitor
 이 폴더에서 기본 빌드와 별도 경로를 지정합니다. 아래 예시의 `COM8`은 실제 S3 포트로 바꿉니다. C6에는 기존 제품용 수신 펌웨어를 사용합니다.
 
 ```powershell
-idf.py -B build-domestic -D HA_S3_MODEL=domestic_alarm_full_20261201 build
+idf.py -B build-domestic -D HA_S3_MODEL=domestic_alarm_full_20261203 build
 idf.py -B build-domestic -p COM8 flash monitor
 ```
 
-부팅 로그에 `domestic_alarm_full_20261201 ready`가 표시됩니다. 직전 모델은 `-D HA_S3_MODEL=domestic_siren_20261201`로 선택합니다. 이전 두 모델은 별도 빌드 디렉터리에서 `-D HA_S3_MODEL=native40_r06_v1` 또는 `-D HA_S3_MODEL=domestic_overfit_20261119`로 선택합니다.
+부팅 로그에 `domestic_alarm_full_20261203 ready`가 표시됩니다. 직전 모델은 `-D HA_S3_MODEL=domestic_alarm_full_20261201`로 선택합니다. 이전 국내 사이렌 모델은 `-D HA_S3_MODEL=domestic_siren_20261201`로 선택합니다. 다른 이전 모델은 별도 빌드 디렉터리에서 `-D HA_S3_MODEL=native40_r06_v1` 또는 `-D HA_S3_MODEL=domestic_overfit_20261119`로 선택합니다.
 
 ## 참고 사항
 
-- 모델과 분류 로직은 현재 팀 송신기 프로젝트에서 사용하는 `domestic_alarm_full_20261201`과 같은 선택 설정을 사용합니다.
+- 모델과 분류 로직은 현재 팀 송신기 프로젝트에서 사용하는 `domestic_alarm_full_20261203`과 같은 선택 설정을 사용합니다.
 - 저장소의 기존 모델 평가에서 화재경보 및 초인종 인식 성능에 한계가 보고되어 있습니다. 실제 사용 전 대표적인 녹음으로 감지 성능을 확인해야 합니다.
 - 빌드 성공은 실물 마이크 입력, LED 색상, 무선 수신 동작을 검증한 것이 아닙니다. 보드에 연결한 뒤 각 기능을 별도로 시험해야 합니다.
