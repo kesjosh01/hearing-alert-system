@@ -1,0 +1,9 @@
+{
+  "kind": "s3_two_of_three",
+  "integer_cuts": [
+    160,
+    162
+  ],
+  "hop_samples": 8000,
+  "window_samples": 16000
+}

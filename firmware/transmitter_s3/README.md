@@ -1,6 +1,6 @@
 # LILYGO T7 S3 v1.1 송신부
 
-T7 S3가 INMP441 오디오를 직접 분류하고 XIAO ESP32-C6에 알림을 보냅니다. 마이크는 16 kHz로 수집하며, 최근 1초의 PCM을 0.5초마다 `domestic_alarm_full_20261201` int8 DS-CNN에 입력합니다. 최근 3개 창 중 2개 이상에서 목표 클래스가 1위이고 점수가 임계값(화재 190, 초인종 162)에 도달하면 사건별 알림 정책을 적용합니다. 오디오가 끊기면 연속 창을 새로 모읍니다.
+T7 S3가 INMP441 오디오를 직접 분류하고 XIAO ESP32-C6에 알림을 보냅니다. 마이크는 16 kHz로 수집하며, 최근 1초의 PCM을 0.5초마다 `domestic_alarm_full_20261203` int8 DS-CNN에 입력합니다. 최근 3개 창 중 2개 이상에서 목표 클래스가 1위이고 점수가 임계값(화재 160, 초인종 162)에 도달하면 사건별 알림 정책을 적용합니다. 오디오가 끊기면 연속 창을 새로 모읍니다.
 
 | 부품 핀 | 연결 |
 | --- | --- |
@@ -46,9 +46,9 @@ HA_S3_PROJECT=product ./tools/flash.sh --build-only both
 HA_S3_PROJECT=product ./tools/flash.sh both
 ```
 
-송신기 모니터는 플래시할 때 출력된 명령으로 엽니다. 부팅 로그에 `domestic_alarm_full_20261201 ready`가 뜨는지 확인합니다. 화재음과 초인종을 각각 재생하고 S3의 `detected`·`TX`, C6의 화면·진동과 `EVENT displayed`, S3의 같은 순번·ID `ACK`를 확인합니다. 직전 모델은 `HA_S3_MODEL=domestic_siren_20261201`로 선택합니다. 이전 두 모델은 `HA_S3_MODEL=domestic_overfit_20261119` 또는 `HA_S3_MODEL=native40_r06_v1`을 지정합니다. 모델마다 별도 빌드 디렉터리를 사용합니다.
+송신기 모니터는 플래시할 때 출력된 명령으로 엽니다. 부팅 로그에 `domestic_alarm_full_20261203 ready`가 뜨는지 확인합니다. 화재음과 초인종을 각각 재생하고 S3의 `detected`·`TX`, C6의 화면·진동과 `EVENT displayed`, S3의 같은 순번·ID `ACK`를 확인합니다. 직전 모델은 `HA_S3_MODEL=domestic_alarm_full_20261201`로 선택합니다. 이전 국내 사이렌 모델은 `HA_S3_MODEL=domestic_siren_20261201`로 선택합니다. 다른 이전 모델은 `HA_S3_MODEL=domestic_overfit_20261119` 또는 `HA_S3_MODEL=native40_r06_v1`을 지정합니다. 모델마다 별도 빌드 디렉터리를 사용합니다.
 
-[과적합 int8 모델의 출처·점수 변환·검증 범위](../../ml/models/domestic_alarm_full_20261201/README.md)
+[과적합 int8 모델의 출처·점수 변환·검증 범위](../../ml/models/domestic_alarm_full_20261203/README.md)
 
 ## ML·제어 팀용 연결 안내
 
