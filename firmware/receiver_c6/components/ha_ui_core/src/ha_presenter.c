@@ -103,3 +103,36 @@ int ha_battery_pct(int mv, int empty_mv, int full_mv) {
     if (mv >= full_mv) return 100;
     return (int)(((long)(mv - empty_mv) * 100 + (full_mv - empty_mv) / 2) / (full_mv - empty_mv));
 }
+
+/* ------------------------------------------------------- low battery */
+
+void ha_batt_mon_init(ha_batt_mon_t *m, const ha_batt_mon_cfg_t *cfg) {
+    memset(m, 0, sizeof(*m));
+    m->cfg = *cfg;
+    if (m->cfg.need == 0) m->cfg.need = 1;
+}
+
+void ha_batt_mon_update(ha_batt_mon_t *m, int mv) {
+    if (mv < 0 || mv < m->cfg.none_mv) return; // no battery reading: change nothing
+    if (!m->low) {
+        m->below = mv < m->cfg.low_mv ? (uint8_t)(m->below + (m->below < 255)) : 0;
+        if (m->below >= m->cfg.need) {
+            m->low = true;
+            m->shown = false;
+        }
+    } else if (mv > m->cfg.ok_mv) {
+        m->low = false; // charged (or charging)
+        m->below = 0;
+    }
+}
+
+bool ha_batt_mon_due(const ha_batt_mon_t *m, int64_t now) {
+    if (!m->low) return false;
+    if (!m->shown) return true;
+    return m->cfg.repeat_ms && now - m->shown_ms >= (int64_t)m->cfg.repeat_ms;
+}
+
+void ha_batt_mon_shown(ha_batt_mon_t *m, int64_t now) {
+    m->shown = true;
+    m->shown_ms = now;
+}

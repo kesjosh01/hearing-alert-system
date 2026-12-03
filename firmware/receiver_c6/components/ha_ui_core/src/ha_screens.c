@@ -85,6 +85,23 @@ static void draw_link(const ha_scene_t *s, ha_canvas_t *c) {
     ha_gfx_text_center(c, &ha_font_notice, l2, CX, LINK_LINE2_Y, HA_WHITE);
 }
 
+/* Low battery (receiver2 demo drawLowBattery): outlined battery with a small
+ * red charge, then two lines like the link notices. No vibration with it. */
+static void draw_low_battery(ha_canvas_t *c) {
+    const int x = CX - 48, y = LINK_ICON_Y - 23;
+    ha_gfx_fill(c, HA_BLACK);
+    for (int i = 0; i < 3; ++i) { // 3 px outline, 90 x 46
+        ha_gfx_rect(c, x + i, y + i, 90 - 2 * i, 1, HA_WHITE);
+        ha_gfx_rect(c, x + i, y + 45 - i, 90 - 2 * i, 1, HA_WHITE);
+        ha_gfx_rect(c, x + i, y + i, 1, 46 - 2 * i, HA_WHITE);
+        ha_gfx_rect(c, x + 89 - i, y + i, 1, 46 - 2 * i, HA_WHITE);
+    }
+    ha_gfx_rect(c, x + 90, y + 13, 8, 20, HA_WHITE); // + terminal
+    ha_gfx_rect(c, x + 6, y + 6, 18, 34, HA_RED);    // what is left
+    ha_gfx_text_center(c, &ha_font_notice, "배터리 부족", CX, LINK_LINE1_Y, HA_YELLOW);
+    ha_gfx_text_center(c, &ha_font_notice, "충전하세요", CX, LINK_LINE2_Y, HA_WHITE);
+}
+
 /* Idle: the demo's battery ring plus the percentage in large digits. */
 static void draw_idle(const ha_scene_t *s, ha_canvas_t *c) {
     arc_init();
@@ -131,6 +148,8 @@ void ha_scene_draw(const ha_scene_t *s, ha_canvas_t *c) {
     case HA_SCR_LINK_OK:
     case HA_SCR_LINK_LOST:
     case HA_SCR_LINK_NOT_FOUND: draw_link(s, c); break;
+    case HA_SCR_BLANK: ha_gfx_fill(c, HA_BLACK); break;
+    case HA_SCR_LOW_BATTERY: draw_low_battery(c); break;
     case HA_SCR_IDLE:
     default: draw_idle(s, c); break;
     }
@@ -145,6 +164,8 @@ const char *ha_screen_name(ha_screen_t s) {
     case HA_SCR_LINK_OK: return "LINK_OK";
     case HA_SCR_LINK_LOST: return "LINK_LOST";
     case HA_SCR_LINK_NOT_FOUND: return "LINK_NOT_FOUND";
+    case HA_SCR_BLANK: return "BLANK";
+    case HA_SCR_LOW_BATTERY: return "LOW_BATTERY";
     default: return "?";
     }
 }

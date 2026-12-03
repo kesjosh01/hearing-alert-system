@@ -207,6 +207,38 @@ static void write_ppm(const char *dir, const char *name) {
     fclose(f);
 }
 
+/* receiver/xiao: low-battery decision (2026-11-30 demo rules). */
+static void test_batt_mon(void) {
+    const ha_batt_mon_cfg_t cfg = {3000, 3500, 3650, 3, 300000};
+    ha_batt_mon_t m;
+    ha_batt_mon_init(&m, &cfg);
+    CHECK(!ha_batt_mon_due(&m, 0));
+    // Two low readings, then a normal one: the run resets.
+    ha_batt_mon_update(&m, 3490);
+    ha_batt_mon_update(&m, 3480);
+    ha_batt_mon_update(&m, 3520);
+    CHECK(!m.low);
+    // No battery (USB only) and failed readings are ignored, not counted.
+    ha_batt_mon_update(&m, 3490);
+    ha_batt_mon_update(&m, 120);
+    ha_batt_mon_update(&m, -1);
+    ha_batt_mon_update(&m, 3490);
+    CHECK(!m.low);
+    ha_batt_mon_update(&m, 3490); // third in a row
+    CHECK(m.low);
+    CHECK(ha_batt_mon_due(&m, 1000));
+    ha_batt_mon_shown(&m, 1000);
+    CHECK(!ha_batt_mon_due(&m, 300999));
+    CHECK(ha_batt_mon_due(&m, 301000)); // reminder every 5 min
+    ha_batt_mon_update(&m, 3600);       // between low and ok: still low
+    CHECK(m.low);
+    ha_batt_mon_update(&m, 3700);       // charging
+    CHECK(!m.low);
+    CHECK(!ha_batt_mon_due(&m, 999999));
+    for (int i = 0; i < 3; ++i) ha_batt_mon_update(&m, 3400);
+    CHECK(ha_batt_mon_due(&m, 400000)); // a new low period: shown again at once
+}
+
 static void test_scenes(const char *preview_dir) {
     struct { const char *name; ha_scene_t s; } k[] = {
         {"idle", {HA_SCR_IDLE, false, 70}},
@@ -220,6 +252,8 @@ static void test_scenes(const char *preview_dir) {
         {"link_ok", {HA_SCR_LINK_OK, false, 0}},
         {"link_lost", {HA_SCR_LINK_LOST, false, 0}},
         {"link_not_found", {HA_SCR_LINK_NOT_FOUND, false, 0}},
+        {"blank", {HA_SCR_BLANK, false, 70}},
+        {"low_battery", {HA_SCR_LOW_BATTERY, false, 0}},
     };
     for (size_t i = 0; i < sizeof(k) / sizeof(k[0]); ++i) {
         CHECK(bands_match(&k[i].s, 20));
@@ -263,6 +297,18 @@ static void test_scenes(const char *preview_dir) {
     CHECK_EQ(g_full[74 * HA_LCD_W + 85], HA_ORANGE);
     CHECK_EQ(g_full[64 * HA_LCD_W + 120], HA_BLACK); // "!" bar
     CHECK(strcmp(ha_screen_name(HA_SCR_LINK_NOT_FOUND), "LINK_NOT_FOUND") == 0);
+    // receiver/xiao: black idle and the low-battery notice.
+    render_full(&k[11].s, false);
+    int lit = 0;
+    for (int i = 0; i < HA_LCD_W * HA_LCD_H; ++i) lit += g_full[i] != HA_BLACK;
+    CHECK_EQ(lit, 0);
+    render_full(&k[12].s, false);
+    CHECK_EQ(g_full[(51 + 1) * HA_LCD_W + 120], HA_WHITE);      // battery outline (top)
+    CHECK_EQ(g_full[(51 + 20) * HA_LCD_W + 72 + 10], HA_RED);   // red charge
+    CHECK_EQ(g_full[(51 + 20) * HA_LCD_W + 72 + 50], HA_BLACK); // empty part
+    CHECK_EQ(g_full[(51 + 20) * HA_LCD_W + 72 + 93], HA_WHITE); // + terminal
+    CHECK(strcmp(ha_screen_name(HA_SCR_LOW_BATTERY), "LOW_BATTERY") == 0);
+    CHECK(strcmp(ha_screen_name(HA_SCR_BLANK), "BLANK") == 0);
 }
 
 /* Every notice line fits the round glass at its row (2 px margin). */
@@ -270,6 +316,7 @@ static void test_link_text_fits(void) {
     struct { const char *t; int cy; } lines[] = {
         {"본체와", 142}, {"연결되었습니다", 175}, {"본체와 연결이", 142}, {"끊겼습니다", 175},
         {"본체를 찾을 수", 142}, {"없습니다", 175},
+        {"배터리 부족", 142}, {"충전하세요", 175}, // low-battery notice (receiver/xiao)
     };
     for (size_t i = 0; i < sizeof(lines) / sizeof(lines[0]); ++i) {
         int x1, y1, w, h;
@@ -332,6 +379,7 @@ int main(int argc, char **argv) {
     test_presenter_priority();
     test_patterns();
     test_battery();
+    test_batt_mon();
     test_recovery();
     test_font_and_text();
     test_scenes(argc > 1 ? argv[1] : NULL);

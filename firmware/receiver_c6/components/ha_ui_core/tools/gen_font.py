@@ -26,8 +26,8 @@ GLYPH_SETS = {
     "large": (70, "긴급"),
     "digits": (66, "0123456789-%"),  # idle screen battery (no clock since 2026-12-02)
     # 2026-12-02 link notices: "본체와 / 연결되었습니다", "본체와 연결이 / 끊겼습니다",
-    # "본체를 찾을 수 / 없습니다".
-    "notice": (26, " 본체와연결되었습니다이끊겼를찾을수없"),
+    # "본체를 찾을 수 / 없습니다". 2026-12-02 receiver/xiao: "배터리 부족 / 충전하세요".
+    "notice": (26, " 본체와연결되었습니다이끊겼를찾을수없배터리부족충전하세요"),
 }
 
 HERE = os.path.dirname(os.path.abspath(__file__))

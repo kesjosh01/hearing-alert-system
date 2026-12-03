@@ -9,6 +9,9 @@
  *   LINK_OK       green check, "본체와 / 연결되었습니다"       (2026-12-02, ~3 s)
  *   LINK_LOST     orange "!", "본체와 연결이 / 끊겼습니다"
  *   LINK_NOT_FOUND orange "!", "본체를 찾을 수 / 없습니다"   (never linked since boot)
+ *   BLANK         all black; idle with the backlight off (receiver/xiao, HA_UI_IDLE_BLANK)
+ *   LOW_BATTERY   battery outline with a little red, "배터리 부족 / 충전하세요"
+ *                 (2026-11-30 receiver2 demo; no vibration)
  * The link screens contain no time or date (2026-12-02 decision).
  *
  * ha_scene_draw() is clip-safe: call it for each band/dirty rectangle.
@@ -31,6 +34,8 @@ typedef enum {
     HA_SCR_LINK_OK,
     HA_SCR_LINK_LOST,
     HA_SCR_LINK_NOT_FOUND,
+    HA_SCR_BLANK,
+    HA_SCR_LOW_BATTERY,
     HA_SCR_COUNT
 } ha_screen_t;
 

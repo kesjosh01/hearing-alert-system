@@ -27,7 +27,7 @@ typedef struct {
 extern const ha_font_t ha_font_medium; /* 54px: "초인종" */
 extern const ha_font_t ha_font_large;  /* 70px: "긴급" */
 extern const ha_font_t ha_font_digits; /* 66px "0-9 - %": battery on the idle screen */
-extern const ha_font_t ha_font_notice; /* 26px: link notices (connected / lost / not found) */
+extern const ha_font_t ha_font_notice; /* 26px: link notices, low-battery notice */
 
 /* NULL if the code point was not generated. */
 const ha_glyph_t *ha_font_find(const ha_font_t *f, uint32_t cp);

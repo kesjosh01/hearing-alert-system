@@ -82,6 +82,33 @@ ha_screen_t ha_presenter_screen(const ha_presenter_t *p);
 /* Battery voltage [mV] -> 0..100 % (linear between empty and full). */
 int ha_battery_pct(int mv, int empty_mv, int full_mv);
 
+/* ---- low-battery decision (2026-11-30 receiver2 demo rules, receiver/xiao) ----
+ *   below low_mv `need` measurements in a row -> low
+ *   low and above ok_mv (e.g. charging)         -> not low (hysteresis)
+ *   while low: notice due once, then every repeat_ms
+ * Readings below none_mv (no battery, USB power only) are ignored. */
+typedef struct {
+    int none_mv, low_mv, ok_mv;
+    uint8_t need;
+    uint32_t repeat_ms; /* 0 = remind only once per low period */
+} ha_batt_mon_cfg_t;
+
+typedef struct {
+    ha_batt_mon_cfg_t cfg;
+    uint8_t below; /* consecutive readings below low_mv */
+    bool low;
+    bool shown;    /* the notice was shown in this low period */
+    int64_t shown_ms;
+} ha_batt_mon_t;
+
+void ha_batt_mon_init(ha_batt_mon_t *m, const ha_batt_mon_cfg_t *cfg);
+/* One battery reading [mV] (< 0 = no reading). */
+void ha_batt_mon_update(ha_batt_mon_t *m, int mv);
+/* Should the notice be shown now? */
+bool ha_batt_mon_due(const ha_batt_mon_t *m, int64_t now_ms);
+/* The notice reached the screen. */
+void ha_batt_mon_shown(ha_batt_mon_t *m, int64_t now_ms);
+
 #ifdef __cplusplus
 }
 #endif
