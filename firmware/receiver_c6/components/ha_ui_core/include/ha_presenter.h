@@ -38,7 +38,7 @@ typedef struct {
 } ha_vib_pattern_t;
 
 typedef enum {
-    HA_PAT_DOORBELL = 0, /* five short pulses, once */
+    HA_PAT_DOORBELL = 0, /* two short pulses, once */
     HA_PAT_FIRE,         /* urgent, continuously repeated */
     HA_PAT_SELFTEST,     /* one short pulse at boot */
     HA_PAT_LINK_LOST,    /* two short pulses: base unit no longer reachable (2026-12-02) */

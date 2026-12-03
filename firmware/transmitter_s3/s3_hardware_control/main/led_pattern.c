@@ -1,0 +1,104 @@
+#include "led_pattern.h"
+
+#include <math.h>
+#include <string.h>
+
+#define PI_F 3.14159265f
+
+void ha_led_engine_init(ha_led_engine_t *e, const ha_led_cfg_t *cfg, int64_t now_ms) {
+    memset(e, 0, sizeof(*e));
+    e->cfg = *cfg;
+    e->linked = false;
+    e->shown = HA_LED_IDLE_UNLINKED;
+    e->shown_since_ms = now_ms;
+}
+
+void ha_led_engine_detect(ha_led_engine_t *e, ha_led_state_t s, int64_t now_ms) {
+    if (s < HA_LED_FIRST_ALERT || s >= HA_LED_STATE_COUNT) return;
+    e->active[s] = true;
+    e->last_seen_ms[s] = now_ms;
+}
+
+void ha_led_engine_set_linked(ha_led_engine_t *e, bool linked, int64_t now_ms) {
+    if (linked && !e->linked) ha_led_engine_detect(e, HA_LED_LINK, now_ms);
+    if (!linked) e->active[HA_LED_LINK] = false;
+    e->linked = linked;
+}
+
+void ha_led_engine_clear(ha_led_engine_t *e) {
+    for (int s = 0; s < HA_LED_STATE_COUNT; ++s) e->active[s] = false;
+}
+
+ha_led_state_t ha_led_engine_state(ha_led_engine_t *e, int64_t now_ms) {
+    ha_led_state_t want = e->linked ? HA_LED_IDLE : HA_LED_IDLE_UNLINKED;
+    bool found = false;
+    for (int s = HA_LED_STATE_COUNT - 1; s >= HA_LED_FIRST_ALERT; --s) {
+        if (!e->active[s]) continue;
+        if (now_ms - e->last_seen_ms[s] >= (int64_t)e->cfg.style[s].hold_ms) {
+            e->active[s] = false; // alert over
+            continue;
+        }
+        if (!found) { // highest priority first
+            want = (ha_led_state_t)s;
+            found = true;
+        }
+    }
+    if (want != e->shown) {
+        e->shown = want;
+        e->shown_since_ms = now_ms; // every pattern starts at its first (bright) phase
+    }
+    return want;
+}
+
+uint32_t ha_led_burst_ms(const ha_led_style_t *st) {
+    return 3u * st->on_ms + 2u * st->off_ms;
+}
+
+uint16_t ha_led_wave_level(const ha_led_style_t *st, uint32_t t_ms) {
+    switch (st->wave) {
+    case HA_LED_WAVE_BREATHE: {
+        if (st->period_ms == 0) return 1000;
+        float ph = (float)(t_ms % st->period_ms) / (float)st->period_ms;
+        float up = 0.5f * (1.0f + cosf(2.0f * PI_F * ph)); // 1 at t=0, 0 at half period
+        float lo = (float)st->min_pct * 10.0f;
+        return (uint16_t)(lo + (1000.0f - lo) * up + 0.5f);
+    }
+    case HA_LED_WAVE_TEMPORAL3: {
+        uint32_t on = st->on_ms, off = st->off_ms;
+        uint32_t cycle = ha_led_burst_ms(st) + st->gap_ms;
+        if (cycle == 0) return 1000;
+        uint32_t t = t_ms % cycle;
+        for (int i = 0; i < 3; ++i) {
+            if (t < on) return 1000;
+            t -= on;
+            if (i == 2) break; // after the third pulse comes the long gap
+            if (t < off) return 0;
+            t -= off;
+        }
+        return 0;
+    }
+    case HA_LED_WAVE_DIP: {
+        if (st->period_ms == 0 || st->off_ms == 0) return 1000;
+        return (t_ms % st->period_ms) >= (uint32_t)(st->period_ms - st->off_ms) ? 0 : 1000;
+    }
+    case HA_LED_WAVE_STEADY:
+    default:
+        return 1000;
+    }
+}
+
+ha_led_state_t ha_led_engine_render(ha_led_engine_t *e, int64_t now_ms, uint8_t rgb[3]) {
+    ha_led_state_t s = ha_led_engine_state(e, now_ms);
+    const ha_led_style_t *st = &e->cfg.style[s];
+    uint32_t t = (uint32_t)(now_ms - e->shown_since_ms);
+    uint32_t level = ha_led_wave_level(st, t); // 0..1000
+    uint32_t pct = st->brightness_pct > 100 ? 100 : st->brightness_pct;
+    uint32_t max = e->cfg.max_level;
+    for (int i = 0; i < 3; ++i) {
+        uint32_t c = (st->rgb >> (16 - 8 * i)) & 0xFFu;
+        // c/255 * max * pct/100 * level/1000, rounded
+        uint64_t num = (uint64_t)c * max * pct * level;
+        rgb[i] = (uint8_t)((num + 12750000u) / 25500000u);
+    }
+    return s;
+}

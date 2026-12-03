@@ -1,11 +1,13 @@
 /*
- * The receiver's screens, drawn exactly like the 2026-11 breadboard demo
- * (receiver_demo_final.ino): same 240x240 coordinates, colours and icons.
+ * The receiver's screens, drawn like the 2026-11 breadboard demo
+ * (receiver_demo_final.ino): same 240x240 coordinates and icons. Alert
+ * colours match the S3 alert LED (doorbell cyan, fire red, 2026-12-03); the
+ * demo's navy/yellow/orange alert colours were dropped for colour-blind users.
  *
  *   IDLE          battery ring and a large % only (no time or date, 2026-12-02)
- *   DOORBELL      navy background, yellow bell, "초인종", blinking white rim
- *   FIRE          red/black full-screen blink, warning sign, "긴급"
- *   FIRE_DOORBELL FIRE + a white bell badge: a doorbell arrived during a fire
+ *   DOORBELL      black background, cyan bell, "초인종", blinking white rim
+ *   FIRE          red/black full-screen blink, white/red warning sign, "긴급"
+ *   FIRE_DOORBELL FIRE + a cyan bell badge: a doorbell arrived during a fire
  *   LINK_OK       green check, "본체와 / 연결되었습니다"       (2026-12-02, ~3 s)
  *   LINK_LOST     orange "!", "본체와 연결이 / 끊겼습니다"
  *   LINK_NOT_FOUND orange "!", "본체를 찾을 수 / 없습니다"   (never linked since boot)

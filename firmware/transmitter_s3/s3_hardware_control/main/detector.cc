@@ -30,14 +30,17 @@ struct Decisions {
         presence = {};
         ha_episode_gap(&fire, now);
         ha_episode_gap(&bell, now);
-        ha_led_set_state(HA_LED_IDLE);
+        // The LED is left alone: a shown alert ends by its own hold time, so an
+        // audio drop-out does not cut a fire alarm display short.
     }
 
     void update(const uint8_t scores[3], int64_t now) {
         bool present[2];
         ha_presence_update(&presence, scores, cuts, present);
-        // Fire takes visual priority when both classes are present.
-        ha_led_set_state(present[0] ? HA_LED_FIRE : present[1] ? HA_LED_DOORBELL : HA_LED_IDLE);
+        // Fire takes visual priority when both classes are present. Each
+        // present window extends the alert; it ends after its hold time.
+        if (present[0]) ha_led_report(HA_LED_FIRE);
+        else if (present[1]) ha_led_report(HA_LED_DOORBELL);
         uint32_t ids[2];
         ha_episode_t *episodes[2];
         ha_episode_t before[2];

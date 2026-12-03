@@ -116,7 +116,7 @@ static void test_presenter_priority(void) {
 
 static void test_patterns(void) {
     const ha_vib_pattern_t *d = ha_vib_pattern(HA_PAT_DOORBELL);
-    CHECK(d && !d->repeat && d->n == 9);
+    CHECK(d && !d->repeat && d->n == 3); // two short pulses
     for (int i = 0; i < d->n; ++i) {
         CHECK_EQ(d->steps[i].duty, i % 2 ? 0 : 255);
         CHECK_EQ(d->steps[i].ms, i % 2 ? 220 : 180);
@@ -276,18 +276,19 @@ static void test_scenes(const char *preview_dir) {
     CHECK_EQ(ink_above, 0);
     CHECK_EQ(g_full[120 * HA_LCD_W + 120 - 112], HA_DGRAY);
     render_full(&k[2].s, false);
-    CHECK_EQ(g_full[0], HA_NAVY);
-    CHECK_EQ(g_full[90 * HA_LCD_W + 120], HA_YELLOW); // bell dome
+    CHECK_EQ(g_full[0], HA_BLACK);
+    CHECK_EQ(g_full[90 * HA_LCD_W + 120], HA_TEAL); // bell dome = doorbell LED colour
     render_full(&k[3].s, false);
     CHECK_EQ(g_full[(120 - 115) * HA_LCD_W + 120], HA_WHITE); // rim on
     render_full(&k[4].s, false);
     CHECK_EQ(g_full[0], HA_RED);
     CHECK_EQ(g_full[100 * HA_LCD_W + 120], HA_RED); // "!" bar in background colour
+    CHECK_EQ(g_full[125 * HA_LCD_W + 90], HA_WHITE); // warning sign
     render_full(&k[5].s, false);
     CHECK_EQ(g_full[0], HA_BLACK);
-    CHECK_EQ(g_full[125 * HA_LCD_W + 90], HA_ORANGE);
+    CHECK_EQ(g_full[125 * HA_LCD_W + 90], HA_RED); // warning sign = fire LED colour
     render_full(&k[6].s, false);
-    CHECK_EQ(g_full[40 * HA_LCD_W + 186], HA_WHITE); // badge
+    CHECK_EQ(g_full[40 * HA_LCD_W + 186], HA_TEAL); // badge = doorbell LED colour
     // Link notices (2026-12-02).
     render_full(&k[8].s, false);
     CHECK_EQ(g_full[74 * HA_LCD_W + 85], HA_GREEN);  // icon disc

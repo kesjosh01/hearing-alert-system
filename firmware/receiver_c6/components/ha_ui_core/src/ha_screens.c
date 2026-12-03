@@ -120,10 +120,10 @@ static void draw_idle(const ha_scene_t *s, ha_canvas_t *c) {
 }
 
 static void draw_doorbell(const ha_scene_t *s, ha_canvas_t *c) {
-    ha_gfx_fill(c, HA_NAVY);
-    bell_icon(c, CX, 90, HA_YELLOW, 1, 1);
+    ha_gfx_fill(c, HA_BLACK);
+    bell_icon(c, CX, 90, HA_TEAL, 1, 1); // same colour as the doorbell LED
     ha_gfx_text_center(c, &ha_font_medium, "초인종", CX, 172, HA_WHITE);
-    ha_gfx_annulus(c, CX, CY, 112, 119, s->blink ? HA_WHITE : HA_NAVY); // rim blink
+    ha_gfx_annulus(c, CX, CY, 112, 119, s->blink ? HA_WHITE : HA_BLACK); // rim blink
 }
 
 static void draw_fire(const ha_scene_t *s, ha_canvas_t *c, bool doorbell_badge) {
@@ -131,12 +131,12 @@ static void draw_fire(const ha_scene_t *s, ha_canvas_t *c, bool doorbell_badge) 
     bool on = !s->blink;
     uint16_t bg = on ? HA_RED : HA_BLACK;
     ha_gfx_fill(c, bg);
-    warn_icon(c, CX, 88, on ? HA_YELLOW : HA_ORANGE, bg);
+    warn_icon(c, CX, 88, on ? HA_WHITE : HA_RED, bg); // red like the fire LED
     ha_gfx_text_center(c, &ha_font_large, "긴급", CX, 172, HA_WHITE);
     if (doorbell_badge) {
-        // Steady white badge with a navy bell (upper right, inside the circle).
-        ha_gfx_circle(c, 186, 60, 24, HA_WHITE);
-        bell_icon(c, 186, 58, HA_NAVY, 2, 5);
+        // Steady doorbell-cyan badge with a black bell (upper right, inside the circle).
+        ha_gfx_circle(c, 186, 60, 24, HA_TEAL);
+        bell_icon(c, 186, 58, HA_BLACK, 2, 5);
     }
 }
 

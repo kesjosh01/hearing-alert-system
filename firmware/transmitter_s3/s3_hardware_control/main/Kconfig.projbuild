@@ -4,9 +4,107 @@ menu "S3 hardware control"
         range 0 48
         default 10
     config HA_LED_BRIGHTNESS
-        int "LED brightness (0-255)"
+        int "LED level for 100 % brightness (1-255)"
         range 1 255
-        default 32
+        default 255
+        help
+            Every HA_LED_*_PCT value is a percentage of this level. Alarms
+            run at 100 % (spec: maximum brightness); lower this only if the
+            LED is uncomfortably bright behind its diffuser.
+
+    menu "Alert LED pattern"
+        comment "Colours are starting points: calibrate on the real LED + diffuser"
+        comment "Timing ranges keep every pattern <= 3 flashes/s (WCAG 2.3.1)"
+
+        config HA_LED_COLOR_IDLE_RGB
+            hex "Idle (night light) colour 0xRRGGBB: beige"
+            range 0x000000 0xFFFFFF
+            default 0xFFC88C
+            help
+                Initial value only. Mixed-RGB beige can look pink or greenish;
+                tune on the real LED. On an RGBW LED prefer the W channel.
+
+        config HA_LED_IDLE_BRIGHTNESS_PCT
+            int "Idle brightness [%]"
+            range 1 100
+            default 25
+
+        config HA_LED_UNLINKED_DIP_PERIOD_MS
+            int "Idle, wearable not linked: one dark dip every [ms]"
+            range 1000 10000
+            default 3000
+
+        config HA_LED_UNLINKED_DIP_MS
+            int "Idle, wearable not linked: length of the dark dip [ms] (0 = no dip)"
+            range 0 500
+            default 300
+            help
+                Replaces the old amber "not linked" colour: the beige light
+                briefly goes dark once per period, so the link state can be
+                seen without telling colours apart.
+
+        config HA_LED_COLOR_DOORBELL_RGB
+            hex "Doorbell colour 0xRRGGBB: cyan, hue ~195 deg"
+            range 0x000000 0xFFFFFF
+            default 0x00BEFF
+            help
+                Initial value only; tune on the real LED.
+
+        config HA_LED_DOORBELL_BRIGHTNESS_PCT
+            int "Doorbell peak brightness [%]"
+            range 1 100
+            default 100
+
+        config HA_LED_DOORBELL_PERIOD_MS
+            int "Doorbell breathing period [ms] (bright -> dim -> bright)"
+            range 500 5000
+            default 1000
+
+        config HA_LED_DOORBELL_MIN_PCT
+            int "Doorbell breathing darkest point [% of peak]"
+            range 0 50
+            default 10
+
+        config HA_LED_DOORBELL_HOLD_MS
+            int "Doorbell: back to idle after [ms] without a doorbell detection"
+            range 1000 600000
+            default 15000
+            help
+                Same length as the C6 doorbell screen (HA_UI_DOORBELL_HOLD_MS).
+
+        config HA_LED_COLOR_FIRE_RGB
+            hex "Fire colour 0xRRGGBB: red"
+            range 0x000000 0xFFFFFF
+            default 0xFF0000
+
+        config HA_LED_FIRE_BRIGHTNESS_PCT
+            int "Fire brightness [%]"
+            range 1 100
+            default 100
+
+        config HA_LED_FIRE_ON_MS
+            int "Fire temporal-3: on time of each pulse [ms]"
+            range 200 2000
+            default 500
+
+        config HA_LED_FIRE_OFF_MS
+            int "Fire temporal-3: off time between pulses [ms]"
+            range 200 2000
+            default 500
+
+        config HA_LED_FIRE_GAP_MS
+            int "Fire temporal-3: off time after the third pulse [ms]"
+            range 500 5000
+            default 1500
+
+        config HA_LED_FIRE_HOLD_MS
+            int "Fire: back to idle after [ms] without a fire detection"
+            range 1000 600000
+            default 10000
+            help
+                Same as the fire re-arm time (HA_POL_FIRE_REARM_MS).
+    endmenu
+
     config HA_MIC_RIGHT_SLOT
         bool "INMP441 L/R is connected to 3.3 V (right channel)"
         default n

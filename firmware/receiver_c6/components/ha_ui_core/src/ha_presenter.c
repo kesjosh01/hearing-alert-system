@@ -7,10 +7,7 @@
 
 /* ---------------------------------------------------------- patterns */
 
-static const ha_vib_step_t k_doorbell[] = {
-    {255, 180}, {0, 220}, {255, 180}, {0, 220}, {255, 180},
-    {0, 220}, {255, 180}, {0, 220}, {255, 180},
-};
+static const ha_vib_step_t k_doorbell[] = {{255, 180}, {0, 220}, {255, 180}};
 static const ha_vib_step_t k_fire[] = {{255, 350}, {0, 100}};
 static const ha_vib_step_t k_selftest[] = {{255, 150}};
 static const ha_vib_step_t k_link_lost[] = {{255, 120}, {0, 150}, {255, 120}};
