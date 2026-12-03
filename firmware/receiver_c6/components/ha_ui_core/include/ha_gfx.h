@@ -24,16 +24,17 @@ extern "C" {
 #define HA_LCD_W 240
 #define HA_LCD_H 240
 
-/* RGB565 colours used by the demo design. */
+/* RGB565 colours. Alert screens use the same colours as the S3 alert LED
+ * (s3_hardware_control HA_LED_COLOR_*): doorbell = cyan, fire = red. */
 #define HA_BLACK 0x0000u
 #define HA_WHITE 0xFFFFu
 #define HA_RED 0xF800u
-#define HA_GREEN 0x07E0u
-#define HA_YELLOW 0xFFE0u
-#define HA_ORANGE 0xFD20u
+#define HA_GREEN 0x07E0u  /* battery ring, link OK notice (not an alert colour) */
+#define HA_YELLOW 0xFFE0u /* low-battery notice only */
+#define HA_ORANGE 0xFD20u /* link-lost notices only */
+#define HA_TEAL 0x05FFu   /* doorbell: RGB888 0x00BEFF, hue ~195 deg */
 #define HA_DGRAY 0x2104u
 #define HA_GRAY 0x7BEFu
-#define HA_NAVY 0x000Fu
 
 typedef struct {
     uint16_t *px;      /* w*h pixels, row-major */
