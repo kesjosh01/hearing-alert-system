@@ -17,6 +17,7 @@
 namespace {
 constexpr char TAG[] = "ha_detect";
 constexpr uint8_t cuts[] = {HA_FIRE_CUT, HA_BELL_CUT};
+constexpr uint8_t required_hits[] = {HA_FIRE_REQUIRED_HITS, HA_BELL_REQUIRED_HITS};
 static_assert(HA_HOP_SAMPLES * 2 == hearing::kAudioSamples);
 int16_t window[hearing::kAudioSamples];
 hearing::FrontendWorkspace frontend;
@@ -33,7 +34,7 @@ struct Decisions {
 
     void update(const uint8_t scores[3], int64_t now) {
         bool present[2];
-        ha_presence_update(&presence, scores, cuts, present);
+        ha_presence_update(&presence, scores, cuts, required_hits, HA_FIRE_REQUIRES_ARGMAX, present);
         uint32_t ids[2];
         ha_episode_t *episodes[2];
         ha_episode_t before[2];

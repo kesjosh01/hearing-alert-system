@@ -6,13 +6,18 @@ RATE = 16000
 
 def frames(audio):
     # Simulate a continuous microphone around a file playback. A half-second
-    # lead and one-second tail give short chimes the actual 2-of-3 opportunity.
+    # lead and one-second tail allow windows that overlap the start and end.
     padded = np.pad(audio, (RATE//2, RATE))
     return [padded[start:start+RATE] for start in range(0, len(padded)-RATE+1, RATE//2)]
 
 
-def presence(scores, cuts=(190, 162)):
+def presence(scores, cuts=(190, 162), required_hits=(2, 2), *, fire_requires_argmax=True):
+    if len(required_hits) != 2 or any(type(count) is not int or not 1 <= count <= 3 for count in required_hits):
+        raise ValueError("required_hits must specify 1 to 3 windows per class")
     winning = scores.argmax(axis=1)
-    hits = (winning[:, None] == [0, 1]) & (scores[:, :2] >= cuts)
+    rank_ok = winning[:, None] == [0, 1]
+    if not fire_requires_argmax:
+        rank_ok[:, 0] = True
+    hits = rank_ok & (scores[:, :2] >= cuts) & (scores[:, :2] > 0)
     h = np.pad(hits.astype(int), ((2, 0), (0, 0)))
-    return h[:-2] + h[1:-1] + h[2:] >= 2
+    return h[:-2] + h[1:-1] + h[2:] >= required_hits
