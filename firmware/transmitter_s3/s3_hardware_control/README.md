@@ -1,6 +1,6 @@
 # T7 S3 하드웨어 제어 펌웨어
 
-LILYGO T7 S3 v1.2에서 INMP441 마이크의 오디오를 수집하고, `domestic_alarm_full_20261203` 모델로 소리를 분류해 WS2812B LED 색상으로 표시하는 ESP-IDF 펌웨어입니다. 팀 프로젝트의 기존 SoftAP/UDP 송신기도 시작하므로 웨어러블 수신기로 이벤트를 전달합니다.
+LILYGO T7 S3 v1.2에서 INMP441 마이크의 오디오를 수집하고, `domestic_alarm_full_20261204` 모델로 소리를 분류해 WS2812B LED 색상으로 표시하는 ESP-IDF 펌웨어입니다. 팀 프로젝트의 기존 SoftAP/UDP 송신기도 시작하므로 웨어러블 수신기로 이벤트를 전달합니다.
 
 ## 하드웨어 연결
 
@@ -19,7 +19,7 @@ INMP441의 L/R 핀이 GND이면 왼쪽 슬롯, 3.3V이면 오른쪽 슬롯을 �
 
 ## LED 표시 동작 (2026-12-03, 색각이상 대응)
 
-팀 분류기의 기존 2-of-3 창 판정과 모델 임계값을 사용합니다. 색은 보조 수단입니다. 어떤 색각이상이 있어도 **점멸 패턴과 밝기만으로** 상태를 구분할 수 있게 했습니다.
+기본 모델은 최근 3개 창 중 2개에서 순위와 관계없이 화재 점수가 80점 이상이면 화재를 감지합니다. 초인종은 연속 3개 창에서 초인종이 1위이고 240점 이상이면 감지합니다. 색은 보조 수단입니다. 어떤 색각이상이 있어도 **점멸 패턴과 밝기만으로** 상태를 구분할 수 있게 했습니다.
 
 | 상태 | 색 | 밝기 | 패턴 |
 | --- | --- | --- | --- |
@@ -84,14 +84,14 @@ idf.py -p COM포트 flash monitor
 이 폴더에서 기본 빌드와 별도 경로를 지정합니다. 아래 예시의 `COM8`은 실제 S3 포트로 바꿉니다. C6에는 기존 제품용 수신 펌웨어를 사용합니다.
 
 ```powershell
-idf.py -B build-domestic -D HA_S3_MODEL=domestic_alarm_full_20261203 build
+idf.py -B build-domestic -D HA_S3_MODEL=domestic_alarm_full_20261204 build
 idf.py -B build-domestic -p COM8 flash monitor
 ```
 
-부팅 로그에 `domestic_alarm_full_20261203 ready`가 표시됩니다. 직전 모델은 `-D HA_S3_MODEL=domestic_alarm_full_20261201`로 선택합니다. 이전 국내 사이렌 모델은 `-D HA_S3_MODEL=domestic_siren_20261201`로 선택합니다. 다른 이전 모델은 별도 빌드 디렉터리에서 `-D HA_S3_MODEL=native40_r06_v1` 또는 `-D HA_S3_MODEL=domestic_overfit_20261119`로 선택합니다.
+부팅 로그에 `domestic_alarm_full_20261204 ready`가 표시됩니다. 직전 모델은 `-D HA_S3_MODEL=domestic_alarm_full_20261203`로 선택합니다. 12월 1일 모델은 `-D HA_S3_MODEL=domestic_alarm_full_20261201`로 선택합니다. 이전 국내 사이렌 모델은 `-D HA_S3_MODEL=domestic_siren_20261201`로 선택합니다. 다른 이전 모델은 별도 빌드 디렉터리에서 `-D HA_S3_MODEL=native40_r06_v1` 또는 `-D HA_S3_MODEL=domestic_overfit_20261119`로 선택합니다.
 
 ## 참고 사항
 
-- 모델과 분류 로직은 현재 팀 송신기 프로젝트에서 사용하는 `domestic_alarm_full_20261203`과 같은 선택 설정을 사용합니다.
+- 모델과 분류 로직은 현재 팀 송신기 프로젝트에서 사용하는 `domestic_alarm_full_20261204`과 같은 선택 설정을 사용합니다.
 - 저장소의 기존 모델 평가에서 화재경보 및 초인종 인식 성능에 한계가 보고되어 있습니다. 실제 사용 전 대표적인 녹음으로 감지 성능을 확인해야 합니다.
 - 빌드 성공은 실물 마이크 입력, LED 색상, 무선 수신 동작을 검증한 것이 아닙니다. 보드에 연결한 뒤 각 기능을 별도로 시험해야 합니다.

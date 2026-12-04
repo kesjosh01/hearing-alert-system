@@ -1,6 +1,6 @@
 # LILYGO T7 S3 v1.1 송신부
 
-T7 S3가 INMP441 오디오를 직접 분류하고 XIAO ESP32-C6에 알림을 보냅니다. 마이크는 16 kHz로 수집하며, 최근 1초의 PCM을 0.5초마다 `domestic_alarm_full_20261203` int8 DS-CNN에 입력합니다. 최근 3개 창 중 2개 이상에서 목표 클래스가 1위이고 점수가 임계값(화재 160, 초인종 162)에 도달하면 사건별 알림 정책을 적용합니다. 오디오가 끊기면 연속 창을 새로 모읍니다.
+T7 S3가 INMP441 오디오를 직접 분류하고 XIAO ESP32-C6에 알림을 보냅니다. 마이크는 16 kHz로 수집하며, 최근 1초의 PCM을 0.5초마다 `domestic_alarm_full_20261204` int8 DS-CNN에 입력합니다. 화재는 최근 3개 창 중 2개에서 순위와 관계없이 화재 점수가 80점 이상이면 감지합니다. 초인종은 연속 3개 창에서 모두 초인종이 1위이고 240점 이상이면 감지합니다. 오디오가 끊기면 연속 창을 새로 모읍니다.
 
 | 부품 핀 | 연결 |
 | --- | --- |
@@ -16,7 +16,7 @@ L/R은 모듈에서 논리 레벨을 정하는 입력입니다. 보드에 이미
 | 초인종 | `0x101`, 한 사건에 1회. 5초간 감지가 없으면 재무장 |
 | 기타 | 송신 없음 |
 
-`main/microphone.c`는 I2S 수집, `main/detector.cc`는 창 조립·추론·발행, `main/detection.c`는 2/3 판정과 반복 제어를 담당합니다. 모델 파일과 임계값은 같은 모델 디렉터리에서 빌드합니다. 무선 재전송은 기존 `ha_sender`가 원래 순번으로 수행합니다. 송신 큐가 알림을 거절하면(`QUEUE_FULL`·`BUSY` 등) 그 창의 판정을 없던 것으로 되돌려 알림 횟수를 소모하지 않고, 소리가 계속 감지되는 다음 창에서 다시 발행합니다.
+`main/microphone.c`는 I2S 수집, `main/detector.cc`는 창 조립·추론·발행, `main/detection.c`는 창별 점수 판정과 반복 제어를 담당합니다. 모델 파일과 임계값은 같은 모델 디렉터리에서 빌드합니다. 무선 재전송은 기존 `ha_sender`가 원래 순번으로 수행합니다. 송신 큐가 알림을 거절하면(`QUEUE_FULL`·`BUSY` 등) 그 창의 판정을 없던 것으로 되돌려 알림 횟수를 소모하지 않고, 소리가 계속 감지되는 다음 창에서 다시 발행합니다.
 
 ## 빌드·설정
 
@@ -46,9 +46,9 @@ HA_S3_PROJECT=product ./tools/flash.sh --build-only both
 HA_S3_PROJECT=product ./tools/flash.sh both
 ```
 
-송신기 모니터는 플래시할 때 출력된 명령으로 엽니다. 부팅 로그에 `domestic_alarm_full_20261203 ready`가 뜨는지 확인합니다. 화재음과 초인종을 각각 재생하고 S3의 `detected`·`TX`, C6의 화면·진동과 `EVENT displayed`, S3의 같은 순번·ID `ACK`를 확인합니다. 직전 모델은 `HA_S3_MODEL=domestic_alarm_full_20261201`로 선택합니다. 이전 국내 사이렌 모델은 `HA_S3_MODEL=domestic_siren_20261201`로 선택합니다. 다른 이전 모델은 `HA_S3_MODEL=domestic_overfit_20261119` 또는 `HA_S3_MODEL=native40_r06_v1`을 지정합니다. 모델마다 별도 빌드 디렉터리를 사용합니다.
+송신기 모니터는 플래시할 때 출력된 명령으로 엽니다. 부팅 로그에 `domestic_alarm_full_20261204 ready`가 뜨는지 확인합니다. 화재음과 초인종을 각각 재생하고 S3의 `detected`·`TX`, C6의 화면·진동과 `EVENT displayed`, S3의 같은 순번·ID `ACK`를 확인합니다. 직전 모델은 `HA_S3_MODEL=domestic_alarm_full_20261203`로 선택합니다. 12월 1일 모델은 `HA_S3_MODEL=domestic_alarm_full_20261201`로 선택합니다. 이전 국내 사이렌 모델은 `HA_S3_MODEL=domestic_siren_20261201`로 선택합니다. 다른 이전 모델은 `HA_S3_MODEL=domestic_overfit_20261119` 또는 `HA_S3_MODEL=native40_r06_v1`을 지정합니다. 모델마다 별도 빌드 디렉터리를 사용합니다.
 
-[과적합 int8 모델의 출처·점수 변환·검증 범위](../../ml/models/domestic_alarm_full_20261203/README.md)
+[과적합 int8 모델의 출처·점수 변환·검증 범위](../../ml/models/domestic_alarm_full_20261204/README.md)
 
 ## ML·제어 팀용 연결 안내
 
@@ -80,7 +80,7 @@ ha_publish_events(ids, 2, results, tokens);   // 순서와 무관하게 FIRE →
 
 ## PC에서 판정 정책 시험
 
-저장소 루트에서 아래 명령을 실행하면 2/3 점수 경계, 재알림 상한, 재무장, 오디오 단절 후 중복 억제를 확인할 수 있습니다.
+저장소 루트에서 아래 명령을 실행하면 화재 2/3·초인종 연속 3창의 점수 경계, 재알림 상한, 재무장, 오디오 단절 후 중복 억제를 확인할 수 있습니다.
 
 ```bash
 cc -std=c11 -Wall -Wextra -Werror -Ifirmware/transmitter_s3/main \

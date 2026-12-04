@@ -2,8 +2,20 @@
 #include <stdio.h>
 #include "detection.h"
 
-static void presence(void) {
+static void verify_presence(const uint8_t rows[][3], const bool want[][2], unsigned count,
+                            const uint8_t cuts[2], const uint8_t required_hits[2],
+                            bool fire_requires_argmax) {
+    ha_presence_t history = {0};
+    for (unsigned i = 0; i < count; ++i) {
+        bool present[2];
+        ha_presence_update(&history, rows[i], cuts, required_hits, fire_requires_argmax, present);
+        assert(present[0] == want[i][0] && present[1] == want[i][1]);
+    }
+}
+
+static void legacy_presence(void) {
     const uint8_t cuts[] = {190, 162};
+    const uint8_t required_hits[] = {2, 2};
     const uint8_t rows[][3] = {
         {190, 20, 46}, {189, 20, 47}, {191, 20, 45}, {0, 162, 94},
         {0, 162, 94}, {0, 161, 95}, {0, 162, 94}, {0, 0, 255},
@@ -13,12 +25,27 @@ static void presence(void) {
         {0,0}, {0,0}, {1,0}, {0,0}, {0,1}, {0,1}, {0,1},
         {0,0}, {0,0}, {0,0}, {1,0}
     };
-    ha_presence_t history = {0};
-    for (unsigned i = 0; i < sizeof(rows)/sizeof(rows[0]); ++i) {
-        bool present[2];
-        ha_presence_update(&history, rows[i], cuts, present);
-        assert(present[0] == want[i][0] && present[1] == want[i][1]);
-    }
+    verify_presence(rows, want, sizeof(rows) / sizeof(rows[0]), cuts, required_hits, true);
+}
+
+static void fire_and_doorbell_presence(void) {
+    const uint8_t cuts[] = {80, 240};
+    const uint8_t required_hits[] = {2, 3};
+    const uint8_t rows[][3] = {
+        {79, 20, 157}, {79, 20, 157},
+        {80, 20, 156}, {79, 20, 157}, {80, 20, 156},
+        {30, 200, 26}, {30, 200, 26}, {30, 200, 26},
+        {8, 240, 8}, {8, 240, 8}, {8, 239, 9},
+        {8, 240, 8}, {8, 240, 8}, {0, 255, 1},
+    };
+    const bool want[][2] = {
+        {0,0}, {0,0},
+        {0,0}, {0,0}, {1,0},
+        {0,0}, {0,0}, {0,0},
+        {0,0}, {0,0}, {0,0},
+        {0,0}, {0,0}, {0,1},
+    };
+    verify_presence(rows, want, sizeof(rows) / sizeof(rows[0]), cuts, required_hits, false);
 }
 
 static void episodes(void) {
@@ -73,7 +100,8 @@ static void rejected_publish_retries(void) {
 }
 
 int main(void) {
-    presence();
+    legacy_presence();
+    fire_and_doorbell_presence();
     episodes();
     rejected_publish_retries();
     puts("HA_DETECTION_HOST_TESTS_PASS");

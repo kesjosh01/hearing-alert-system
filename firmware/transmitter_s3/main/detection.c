@@ -1,17 +1,19 @@
 #include "detection.h"
 
 void ha_presence_update(ha_presence_t *state, const uint8_t score[3],
-                        const uint8_t cuts[2], bool present[2]) {
+                        const uint8_t cuts[2], const uint8_t required_hits[2],
+                        bool fire_requires_argmax, bool present[2]) {
     unsigned winner = 0;
     for (unsigned i = 1; i < 3; ++i)
         if (score[i] > score[winner]) winner = i;
 
     for (unsigned i = 0; i < 2; ++i) {
-        bool hit = winner == i && score[i] > 0 && score[i] >= cuts[i];
+        bool rank_ok = winner == i || (i == 0 && !fire_requires_argmax);
+        bool hit = rank_ok && score[i] > 0 && score[i] >= cuts[i];
         uint8_t votes = ((state->votes[i] << 1) | hit) & 7;
         state->votes[i] = votes;
-        // A second-highest score >= cut means at least two passing windows.
-        present[i] = (votes & (votes - 1)) != 0;
+        unsigned hits = (votes & 1u) + ((votes >> 1) & 1u) + (votes >> 2);
+        present[i] = hits >= required_hits[i];
     }
 }
 

@@ -1,0 +1,14 @@
+{
+  "kind": "s3_window_vote",
+  "integer_cuts": [
+    80,
+    240
+  ],
+  "hop_samples": 8000,
+  "window_samples": 16000,
+  "required_hits": [
+    2,
+    3
+  ],
+  "fire_requires_argmax": false
+}

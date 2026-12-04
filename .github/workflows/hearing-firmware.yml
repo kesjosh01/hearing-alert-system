@@ -3,6 +3,7 @@ on:
   pull_request:
     paths:
       - 'firmware/**'
+      - 'ml/models/domestic_alarm_full_20261204/**'
       - 'ml/models/domestic_alarm_full_20261203/**'
       - 'ml/models/domestic_alarm_full_20261201/**'
       - 'ml/models/domestic_siren_20261201/**'
@@ -20,11 +21,13 @@ jobs:
       matrix:
         include:
           - { project: transmitter_s3, idf: 'v5.5.5', chip: esp32s3, model: native40_r06_v1 }
+          - { project: transmitter_s3, idf: 'v5.5.5', chip: esp32s3, model: domestic_alarm_full_20261204 }
           - { project: transmitter_s3, idf: 'v5.5.5', chip: esp32s3, model: domestic_alarm_full_20261203 }
           - { project: transmitter_s3, idf: 'v5.5.5', chip: esp32s3, model: domestic_alarm_full_20261201 }
           - { project: transmitter_s3, idf: 'v5.5.5', chip: esp32s3, model: domestic_siren_20261201 }
           - { project: transmitter_s3, idf: 'v5.5.5', chip: esp32s3, model: domestic_overfit_20261119 }
           - { project: transmitter_s3/s3_hardware_control, idf: 'v6.1', chip: esp32s3, model: native40_r06_v1 }
+          - { project: transmitter_s3/s3_hardware_control, idf: 'v6.1', chip: esp32s3, model: domestic_alarm_full_20261204 }
           - { project: transmitter_s3/s3_hardware_control, idf: 'v6.1', chip: esp32s3, model: domestic_alarm_full_20261203 }
           - { project: transmitter_s3/s3_hardware_control, idf: 'v6.1', chip: esp32s3, model: domestic_alarm_full_20261201 }
           - { project: transmitter_s3/s3_hardware_control, idf: 'v6.1', chip: esp32s3, model: domestic_siren_20261201 }
@@ -42,7 +45,7 @@ jobs:
         run: |
           . "$IDF_PATH/export.sh"
           args=(-D "IDF_TARGET=$CHIP")
-          if [[ $CHIP == esp32s3 && $MODEL != domestic_alarm_full_20261203 ]]; then
+          if [[ $CHIP == esp32s3 && $MODEL != domestic_alarm_full_20261204 ]]; then
             args+=(-D "HA_S3_MODEL=$MODEL")
           fi
           idf.py -C "firmware/$PROJECT" -B "$GITHUB_WORKSPACE/build/ci" "${args[@]}" build
@@ -53,6 +56,7 @@ jobs:
           build = Path("build/ci")
           image = (build / json.loads((build / "project_description.json").read_text())["app_bin"]).read_bytes()
           models = {
+              "domestic_alarm_full_20261204": Path("ml/models/domestic_alarm_full_20261204/esp32s3/model_int8.tflite"),
               "domestic_alarm_full_20261203": Path("ml/models/domestic_alarm_full_20261203/esp32s3/model_int8.tflite"),
               "domestic_alarm_full_20261201": Path("ml/models/domestic_alarm_full_20261201/esp32s3/model_int8.tflite"),
               "domestic_siren_20261201": Path("ml/models/domestic_siren_20261201/esp32s3/model_int8.tflite"),

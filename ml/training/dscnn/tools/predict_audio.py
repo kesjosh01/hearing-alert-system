@@ -18,7 +18,7 @@ from dscnn_baseline.export import interpreter_for,predict_int8
 from dscnn_baseline import decisions
 from dscnn_baseline.playback import frames, presence
 
-DEFAULT_BUNDLE = ROOT.parents[1] / "models/domestic_alarm_full_20261203"
+DEFAULT_BUNDLE = ROOT.parents[1] / "models/domestic_alarm_full_20261204"
 
 
 def predict(bundle,audio,backend="int8"):
@@ -42,7 +42,7 @@ def predict(bundle,audio,backend="int8"):
         with wave.open(str(wav)) as handle:
             pcm=np.frombuffer(handle.readframes(handle.getnframes()),dtype="<i2")
         frontend=LogMel()
-        streaming = policy["kind"] == "s3_two_of_three"
+        streaming = policy["kind"] in {"s3_two_of_three", "s3_window_vote"}
         chunks = frames(pcm) if streaming else (chunk for _, chunk in windows(pcm))
         features = np.stack([frontend(chunk) for chunk in chunks])
     # Deliberate host inference, unrelated to the fail-closed GPU training path.
@@ -61,7 +61,17 @@ def predict(bundle,audio,backend="int8"):
     extra = {}
     if streaming:
         scores = np.clip(np.floor(probabilities * 256 + .5), 0, 255).astype(int)
-        detected = presence(scores, policy["integer_cuts"]).any(axis=0)
+        required_hits = (2, 2)
+        fire_requires_argmax = True
+        if policy["kind"] == "s3_window_vote":
+            required_hits = policy["required_hits"]
+            fire_requires_argmax = policy["fire_requires_argmax"]
+            if not isinstance(fire_requires_argmax, bool):
+                raise ValueError("fire_requires_argmax must be a boolean")
+        detected = presence(
+            scores, policy["integer_cuts"], required_hits,
+            fire_requires_argmax=fire_requires_argmax,
+        ).any(axis=0)
         alerts = [label for label, hit in zip(("fire_alarm", "doorbell"), detected) if hit]
         decision = {"predicted_label": alerts[0] if alerts else "other"}
         extra = {"alerts": alerts, "pre_roll_s": .5, "post_roll_s": 1.0}
