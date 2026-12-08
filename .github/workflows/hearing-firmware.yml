@@ -8,6 +8,7 @@ on:
       - 'ml/models/domestic_alarm_full_20261201/**'
       - 'ml/models/domestic_siren_20261201/**'
       - 'ml/models/domestic_overfit_20261119/**'
+      - 'ml/models/default_model.txt'
       - 'tools/flash.sh'
       - '.github/workflows/hearing-firmware.yml'
 permissions:
@@ -21,13 +22,13 @@ jobs:
       matrix:
         include:
           - { project: transmitter_s3, idf: 'v5.5.5', chip: esp32s3, model: native40_r06_v1 }
-          - { project: transmitter_s3, idf: 'v5.5.5', chip: esp32s3, model: domestic_alarm_full_20261204 }
+          - { project: transmitter_s3, idf: 'v5.5.5', chip: esp32s3, model: default }
           - { project: transmitter_s3, idf: 'v5.5.5', chip: esp32s3, model: domestic_alarm_full_20261203 }
           - { project: transmitter_s3, idf: 'v5.5.5', chip: esp32s3, model: domestic_alarm_full_20261201 }
           - { project: transmitter_s3, idf: 'v5.5.5', chip: esp32s3, model: domestic_siren_20261201 }
           - { project: transmitter_s3, idf: 'v5.5.5', chip: esp32s3, model: domestic_overfit_20261119 }
           - { project: transmitter_s3/s3_hardware_control, idf: 'v6.1', chip: esp32s3, model: native40_r06_v1 }
-          - { project: transmitter_s3/s3_hardware_control, idf: 'v6.1', chip: esp32s3, model: domestic_alarm_full_20261204 }
+          - { project: transmitter_s3/s3_hardware_control, idf: 'v6.1', chip: esp32s3, model: default }
           - { project: transmitter_s3/s3_hardware_control, idf: 'v6.1', chip: esp32s3, model: domestic_alarm_full_20261203 }
           - { project: transmitter_s3/s3_hardware_control, idf: 'v6.1', chip: esp32s3, model: domestic_alarm_full_20261201 }
           - { project: transmitter_s3/s3_hardware_control, idf: 'v6.1', chip: esp32s3, model: domestic_siren_20261201 }
@@ -45,7 +46,9 @@ jobs:
         run: |
           . "$IDF_PATH/export.sh"
           args=(-D "IDF_TARGET=$CHIP")
-          if [[ $CHIP == esp32s3 && $MODEL != domestic_alarm_full_20261204 ]]; then
+          if [[ $MODEL == default ]]; then
+            MODEL=$(<ml/models/default_model.txt)
+          elif [[ $CHIP == esp32s3 ]]; then
             args+=(-D "HA_S3_MODEL=$MODEL")
           fi
           idf.py -C "firmware/$PROJECT" -B "$GITHUB_WORKSPACE/build/ci" "${args[@]}" build

@@ -71,7 +71,6 @@ Ubuntu PC의 터미널에서 아래 작업 디렉터리로 이동한다. 기존 
 ```bash
 cd '/home/jhh0415/Documents/ChatGPT/캡스톤/hearing-alert-system/ml/training/dscnn'
 .venv/bin/python -B tools/predict_audio.py \
-  --bundle '/home/jhh0415/Documents/ChatGPT/캡스톤/hearing-alert-system/ml/models/dscnn_expanded_20261114' \
   --audio '/home/jhh0415/Documents/ChatGPT/캡스톤/hearing-alert-system/ml/training/yamnet/data/raw/private/doorbell/kr_user_doorbell_06.m4a' \
   --backend int8
 ```

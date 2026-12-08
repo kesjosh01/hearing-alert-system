@@ -1,7 +1,7 @@
 {
   "kind": "s3_window_vote",
   "integer_cuts": [
-    80,
+    30,
     240
   ],
   "hop_samples": 8000,
