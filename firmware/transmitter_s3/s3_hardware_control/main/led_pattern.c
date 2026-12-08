@@ -19,11 +19,26 @@ static void expire_mute(ha_led_engine_t *e, int s, int64_t now_ms) {
         e->muted[s] = false;
 }
 
+/* Fire shown (active and within its hold time) right now? */
+static bool fire_on(const ha_led_engine_t *e, int64_t now_ms) {
+    return e->active[HA_LED_FIRE] &&
+           now_ms - e->last_seen_ms[HA_LED_FIRE] < (int64_t)e->cfg.style[HA_LED_FIRE].hold_ms;
+}
+
+/* Doorbell swallowed by a fire: off and muted like a dismissed one. */
+static void doorbell_hidden(ha_led_engine_t *e) {
+    e->active[HA_LED_DOORBELL] = false;
+    e->muted[HA_LED_DOORBELL] = true;
+}
+
 void ha_led_engine_detect(ha_led_engine_t *e, ha_led_state_t s, int64_t now_ms) {
     if (s < HA_LED_FIRST_ALERT || s >= HA_LED_STATE_COUNT) return;
     expire_mute(e, s, now_ms);
     if (!e->muted[s]) e->active[s] = true;
     e->last_seen_ms[s] = now_ms; // a muted sound that goes on keeps the mute
+    if (s == HA_LED_FIRE && e->active[HA_LED_FIRE] && e->active[HA_LED_DOORBELL])
+        doorbell_hidden(e); // the fire cuts a doorbell that is showing
+    if (s == HA_LED_DOORBELL && fire_on(e, now_ms)) doorbell_hidden(e);
 }
 
 void ha_led_engine_dismiss(ha_led_engine_t *e, ha_led_state_t s, int64_t now_ms) {

@@ -8,8 +8,10 @@
  * Priority rules (implementation_design 4-2):
  *   idle          + fire      -> FIRE screen, fire vibration
  *   idle          + doorbell  -> DOORBELL screen, doorbell vibration
- *   doorbell      + fire      -> doorbell stops at once, FIRE (+ bell badge)
- *   fire          + doorbell  -> fire keeps going, bell badge added
+ *   doorbell      + fire      -> doorbell stops at once, FIRE only
+ *   fire          + doorbell  -> doorbell ignored: nothing changes, and it is
+ *                                not shown after the fire either (2026-12-08);
+ *                                `ignored` asks the UI to confirm (ACK) it
  *   same kind again (S3 re-alert) -> pattern restarts, hold time extended
  *   button during an alert    -> back to the idle screen, vibration off
  *   hold time over            -> back to the idle screen, vibration off
@@ -56,7 +58,8 @@ typedef enum { HA_UI_IDLE = 0, HA_UI_DOORBELL, HA_UI_FIRE } ha_ui_state_t;
 typedef struct {
     int screen; /* HA_UI_KEEP or ha_screen_t */
     int haptic; /* HA_UI_KEEP, HA_HAP_STOP or ha_pattern_id_t */
-    bool shown; /* the alert is on screen once `screen` is drawn -> ACK it */
+    bool shown;   /* the alert is on screen once `screen` is drawn -> ACK it */
+    bool ignored; /* deliberately not shown (doorbell during a fire): ACK it now */
 } ha_ui_cmd_t;
 
 typedef struct {
@@ -67,7 +70,6 @@ typedef struct {
 typedef struct {
     ha_presenter_cfg_t cfg;
     ha_ui_state_t state;
-    bool doorbell_too; /* a doorbell arrived during (or just before) the fire */
     int64_t until_ms;  /* INT64_MAX = no timeout */
 } ha_presenter_t;
 
@@ -78,9 +80,9 @@ ha_ui_cmd_t ha_presenter_on_tick(ha_presenter_t *p, int64_t now_ms);
 /* Next time on_tick() must run (INT64_MAX = none). */
 int64_t ha_presenter_deadline(const ha_presenter_t *p);
 ha_screen_t ha_presenter_screen(const ha_presenter_t *p);
-/* Event ids of the alert(s) on screen now (fire first, then a doorbell shown
- * as badge or screen). Returns how many (0..2). Call before on_button() to
- * know what the button dismisses. */
+/* Event id of the alert on screen now (FIRE_ALARM or DOORBELL). Returns how
+ * many (0..1; ids has room for 2). Call before on_button() to know what the
+ * button dismisses. */
 int ha_presenter_alert_ids(const ha_presenter_t *p, uint32_t ids[2]);
 
 /* Battery voltage [mV] -> 0..100 % (linear between empty and full). */

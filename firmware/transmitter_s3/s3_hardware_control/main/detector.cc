@@ -41,12 +41,14 @@ struct Decisions {
         bool present[2];
         ha_presence_update(&presence, scores, cuts, required_hits, fire_requires_argmax, present);
         publish(present, now);
-        // Fire takes visual priority when both classes are present. Each
-        // present window extends the alert; it ends after its hold time. An
-        // alert dismissed on the wearable stays dark until publish() sends a
-        // new alert of that kind (ha_led_rearm) or the sound stops.
+        // Each present window extends the alert; it ends after its hold time.
+        // Both are reported, fire first: the LED engine ignores a doorbell
+        // while a fire is shown (2026-12-08, like the wearable's screen) but
+        // shows it when the fire was dismissed there. An alert dismissed on
+        // the wearable stays dark until publish() sends a new alert of that
+        // kind (ha_led_rearm) or the sound stops.
         if (present[0]) ha_led_report(HA_LED_FIRE);
-        else if (present[1]) ha_led_report(HA_LED_DOORBELL);
+        if (present[1]) ha_led_report(HA_LED_DOORBELL);
     }
 
     void publish(const bool present[2], int64_t now) {

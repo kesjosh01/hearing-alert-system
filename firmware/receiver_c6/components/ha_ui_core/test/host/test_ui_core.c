@@ -67,32 +67,45 @@ static void test_presenter_basic(void) {
 static void test_presenter_priority(void) {
     ha_presenter_t p;
     ha_presenter_init(&p, &k_cfg);
-    // Doorbell showing, fire arrives: doorbell cut off, fire + bell badge.
+    // Doorbell showing, fire arrives: doorbell cut off, fire only (2026-12-08).
     ha_presenter_on_alert(&p, HA_EVENT_DOORBELL, 0);
     ha_ui_cmd_t c = ha_presenter_on_alert(&p, HA_EVENT_FIRE_ALARM, 500);
-    CHECK_EQ(c.screen, HA_SCR_FIRE_DOORBELL);
+    CHECK_EQ(c.screen, HA_SCR_FIRE);
     CHECK_EQ(c.haptic, HA_PAT_FIRE);
     CHECK(c.shown);
+    CHECK(!c.ignored);
     CHECK_EQ(ha_presenter_deadline(&p), 60500);
 
-    // Fire showing, doorbell arrives: fire keeps vibration and hold time.
+    // Fire showing, doorbell arrives: ignored (no screen, no vibration, no
+    // change of the hold time) but confirmed so the S3 sends on.
     ha_presenter_init(&p, &k_cfg);
     ha_presenter_on_alert(&p, HA_EVENT_FIRE_ALARM, 0);
     c = ha_presenter_on_alert(&p, HA_EVENT_DOORBELL, 30000);
-    CHECK_EQ(c.screen, HA_SCR_FIRE_DOORBELL);
+    CHECK_EQ(c.screen, HA_UI_KEEP);
     CHECK_EQ(c.haptic, HA_UI_KEEP);
-    CHECK(c.shown);
+    CHECK(!c.shown);
+    CHECK(c.ignored);
     CHECK_EQ(ha_presenter_deadline(&p), 60000);
-    CHECK_EQ(ha_presenter_screen(&p), HA_SCR_FIRE_DOORBELL);
+    CHECK_EQ(ha_presenter_screen(&p), HA_SCR_FIRE);
 
     // Same kind again (S3 re-alert): restart pattern, extend hold.
     c = ha_presenter_on_alert(&p, HA_EVENT_FIRE_ALARM, 50000);
-    CHECK_EQ(c.screen, HA_SCR_FIRE_DOORBELL); // badge kept until the fire ends
+    CHECK_EQ(c.screen, HA_SCR_FIRE);
     CHECK_EQ(c.haptic, HA_PAT_FIRE);
     CHECK_EQ(ha_presenter_deadline(&p), 110000);
+    // Fire over: the doorbell that came during it is not shown late.
     c = ha_presenter_on_tick(&p, 110000);
     CHECK_EQ(c.screen, HA_SCR_IDLE);
-    CHECK(!p.doorbell_too);
+    CHECK_EQ(p.state, HA_UI_IDLE);
+    // A doorbell after the fire is a normal alert again.
+    c = ha_presenter_on_alert(&p, HA_EVENT_DOORBELL, 120000);
+    CHECK_EQ(c.screen, HA_SCR_DOORBELL);
+    CHECK(c.shown);
+    CHECK(!c.ignored);
+    // Unknown ids are neither shown nor confirmed here.
+    c = ha_presenter_on_alert(&p, 0x102, 121000);
+    CHECK(!c.shown);
+    CHECK(!c.ignored);
 
     ha_presenter_init(&p, &k_cfg);
     ha_presenter_on_alert(&p, HA_EVENT_DOORBELL, 0);
@@ -248,8 +261,6 @@ static void test_scenes(const char *preview_dir) {
         {"doorbell_b", {HA_SCR_DOORBELL, true, 0}},
         {"fire_a", {HA_SCR_FIRE, false, 0}},
         {"fire_b", {HA_SCR_FIRE, true, 0}},
-        {"fire_doorbell_a", {HA_SCR_FIRE_DOORBELL, false, 0}},
-        {"fire_doorbell_b", {HA_SCR_FIRE_DOORBELL, true, 0}},
         {"link_ok", {HA_SCR_LINK_OK, false, 0}},
         {"link_lost", {HA_SCR_LINK_LOST, false, 0}},
         {"link_not_found", {HA_SCR_LINK_NOT_FOUND, false, 0}},
@@ -290,23 +301,23 @@ static void test_scenes(const char *preview_dir) {
     render_full(&k[5].s, false);
     CHECK_EQ(g_full[0], HA_BLACK);
     CHECK_EQ(g_full[125 * HA_LCD_W + 90], HA_RED); // warning sign = fire LED colour
-    render_full(&k[6].s, false);
-    CHECK_EQ(g_full[40 * HA_LCD_W + 186], HA_TEAL); // badge = doorbell LED colour
+    render_full(&k[4].s, false);
+    CHECK(g_full[40 * HA_LCD_W + 186] != HA_TEAL); // no doorbell badge (2026-12-08)
     // Link notices (2026-12-02).
-    render_full(&k[8].s, false);
+    render_full(&k[6].s, false);
     CHECK_EQ(g_full[74 * HA_LCD_W + 85], HA_GREEN);  // icon disc
     CHECK_EQ(g_full[88 * HA_LCD_W + 115], HA_WHITE); // check stroke
     CHECK_EQ(g_full[5 * HA_LCD_W + 120], HA_BLACK);
-    render_full(&k[9].s, false);
+    render_full(&k[7].s, false);
     CHECK_EQ(g_full[74 * HA_LCD_W + 85], HA_ORANGE);
     CHECK_EQ(g_full[64 * HA_LCD_W + 120], HA_BLACK); // "!" bar
     CHECK(strcmp(ha_screen_name(HA_SCR_LINK_NOT_FOUND), "LINK_NOT_FOUND") == 0);
     // receiver/xiao: black idle and the low-battery notice.
-    render_full(&k[11].s, false);
+    render_full(&k[9].s, false);
     int lit = 0;
     for (int i = 0; i < HA_LCD_W * HA_LCD_H; ++i) lit += g_full[i] != HA_BLACK;
     CHECK_EQ(lit, 0);
-    render_full(&k[12].s, false);
+    render_full(&k[10].s, false);
     CHECK_EQ(g_full[(51 + 1) * HA_LCD_W + 120], HA_WHITE);      // battery outline (top)
     CHECK_EQ(g_full[(51 + 20) * HA_LCD_W + 72 + 10], HA_RED);   // red charge
     CHECK_EQ(g_full[(51 + 20) * HA_LCD_W + 72 + 50], HA_BLACK); // empty part
@@ -413,10 +424,12 @@ static void test_presenter_alert_ids(void) {
     ha_presenter_on_alert(&p, HA_EVENT_DOORBELL, 0);
     CHECK_EQ(ha_presenter_alert_ids(&p, ids), 1);
     CHECK_EQ(ids[0], HA_EVENT_DOORBELL);
-    ha_presenter_on_alert(&p, HA_EVENT_FIRE_ALARM, 100); // doorbell becomes the badge
-    CHECK_EQ(ha_presenter_alert_ids(&p, ids), 2);
+    ha_presenter_on_alert(&p, HA_EVENT_FIRE_ALARM, 100); // doorbell cut off
+    CHECK_EQ(ha_presenter_alert_ids(&p, ids), 1);
     CHECK_EQ(ids[0], HA_EVENT_FIRE_ALARM);
-    CHECK_EQ(ids[1], HA_EVENT_DOORBELL);
+    ha_presenter_on_alert(&p, HA_EVENT_DOORBELL, 150); // ignored during the fire
+    CHECK_EQ(ha_presenter_alert_ids(&p, ids), 1);
+    CHECK_EQ(ids[0], HA_EVENT_FIRE_ALARM);
     ha_presenter_on_button(&p, 200);
     CHECK_EQ(ha_presenter_alert_ids(&p, ids), 0);
     ha_presenter_on_alert(&p, HA_EVENT_FIRE_ALARM, 300);

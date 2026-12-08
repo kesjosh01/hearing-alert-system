@@ -29,10 +29,6 @@ static int64_t hold_until(int64_t now, uint32_t hold_ms) {
     return hold_ms ? now + (int64_t)hold_ms : INT64_MAX;
 }
 
-static ha_screen_t fire_screen(const ha_presenter_t *p) {
-    return p->doorbell_too ? HA_SCR_FIRE_DOORBELL : HA_SCR_FIRE;
-}
-
 void ha_presenter_init(ha_presenter_t *p, const ha_presenter_cfg_t *cfg) {
     memset(p, 0, sizeof(*p));
     p->cfg = *cfg;
@@ -42,42 +38,39 @@ void ha_presenter_init(ha_presenter_t *p, const ha_presenter_cfg_t *cfg) {
 
 static ha_ui_cmd_t to_idle(ha_presenter_t *p) {
     p->state = HA_UI_IDLE;
-    p->doorbell_too = false;
     p->until_ms = INT64_MAX;
-    return (ha_ui_cmd_t){HA_SCR_IDLE, HA_HAP_STOP, false};
+    return (ha_ui_cmd_t){HA_SCR_IDLE, HA_HAP_STOP, false, false};
 }
 
 ha_ui_cmd_t ha_presenter_on_alert(ha_presenter_t *p, uint32_t event_id, int64_t now) {
     switch (event_id) {
     case HA_EVENT_FIRE_ALARM:
-        // A doorbell that was on screen is cut off but stays visible as a badge.
-        if (p->state == HA_UI_DOORBELL) p->doorbell_too = true;
+        // A doorbell that was on screen is simply cut off (2026-12-08).
         p->state = HA_UI_FIRE;
         p->until_ms = hold_until(now, p->cfg.fire_hold_ms);
-        return (ha_ui_cmd_t){fire_screen(p), HA_PAT_FIRE, true};
+        return (ha_ui_cmd_t){HA_SCR_FIRE, HA_PAT_FIRE, true, false};
     case HA_EVENT_DOORBELL:
         if (p->state == HA_UI_FIRE) {
-            // Fire keeps priority (vibration and hold time unchanged).
-            p->doorbell_too = true;
-            return (ha_ui_cmd_t){HA_SCR_FIRE_DOORBELL, HA_UI_KEEP, true};
+            // Ignored during a fire: screen, vibration and hold time unchanged.
+            return (ha_ui_cmd_t){HA_UI_KEEP, HA_UI_KEEP, false, true};
         }
         p->state = HA_UI_DOORBELL;
         p->until_ms = hold_until(now, p->cfg.doorbell_hold_ms);
-        return (ha_ui_cmd_t){HA_SCR_DOORBELL, HA_PAT_DOORBELL, true};
+        return (ha_ui_cmd_t){HA_SCR_DOORBELL, HA_PAT_DOORBELL, true, false};
     default:
-        return (ha_ui_cmd_t){HA_UI_KEEP, HA_UI_KEEP, false}; // no screen for it
+        return (ha_ui_cmd_t){HA_UI_KEEP, HA_UI_KEEP, false, false}; // no screen for it
     }
 }
 
 ha_ui_cmd_t ha_presenter_on_button(ha_presenter_t *p, int64_t now) {
     (void)now;
-    if (p->state == HA_UI_IDLE) return (ha_ui_cmd_t){HA_UI_KEEP, HA_UI_KEEP, false};
+    if (p->state == HA_UI_IDLE) return (ha_ui_cmd_t){HA_UI_KEEP, HA_UI_KEEP, false, false};
     return to_idle(p);
 }
 
 ha_ui_cmd_t ha_presenter_on_tick(ha_presenter_t *p, int64_t now) {
     if (p->state != HA_UI_IDLE && now >= p->until_ms) return to_idle(p);
-    return (ha_ui_cmd_t){HA_UI_KEEP, HA_UI_KEEP, false};
+    return (ha_ui_cmd_t){HA_UI_KEEP, HA_UI_KEEP, false, false};
 }
 
 int64_t ha_presenter_deadline(const ha_presenter_t *p) {
@@ -86,7 +79,7 @@ int64_t ha_presenter_deadline(const ha_presenter_t *p) {
 
 ha_screen_t ha_presenter_screen(const ha_presenter_t *p) {
     switch (p->state) {
-    case HA_UI_FIRE: return fire_screen(p);
+    case HA_UI_FIRE: return HA_SCR_FIRE;
     case HA_UI_DOORBELL: return HA_SCR_DOORBELL;
     default: return HA_SCR_IDLE;
     }
@@ -96,7 +89,6 @@ int ha_presenter_alert_ids(const ha_presenter_t *p, uint32_t ids[2]) {
     int n = 0;
     if (p->state == HA_UI_FIRE) {
         ids[n++] = HA_EVENT_FIRE_ALARM;
-        if (p->doorbell_too) ids[n++] = HA_EVENT_DOORBELL;
     } else if (p->state == HA_UI_DOORBELL) {
         ids[n++] = HA_EVENT_DOORBELL;
     }

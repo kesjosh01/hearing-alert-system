@@ -19,6 +19,13 @@
  * link status, is shown again. A state always starts at its first (bright)
  * phase when it becomes visible.
  *
+ * Doorbell during a fire (2026-12-08): ignored, as on the wearable's screen.
+ * A fire cuts a doorbell that is showing, and a doorbell detected while a fire
+ * is shown does not light up, not even after the fire ends. Both are treated
+ * like a dismissed doorbell (muted, see below), so a NEW doorbell alert or a
+ * pause of the doorbell's hold time shows it again. A fire that the user
+ * dismissed does not hide doorbells.
+ *
  * Dismiss (2026-12-08): the wearable's button stops an alert on its screen
  * and tells the S3. ha_led_engine_dismiss() turns that alert off at once and
  * mutes it: further detections of the same, still ongoing sound do not light

@@ -7,7 +7,6 @@
  *   IDLE          battery ring and a large % only (no time or date, 2026-12-02)
  *   DOORBELL      black background, cyan bell, "초인종", blinking white rim
  *   FIRE          red/black full-screen blink, white/red warning sign, "긴급"
- *   FIRE_DOORBELL FIRE + a cyan bell badge: a doorbell arrived during a fire
  *   LINK_OK       green check, "본체와 / 연결되었습니다"       (2026-12-02, ~3 s)
  *   LINK_LOST     orange "!", "본체와 연결이 / 끊겼습니다"
  *   LINK_NOT_FOUND orange "!", "본체를 찾을 수 / 없습니다"   (never linked since boot)
@@ -35,7 +34,6 @@ typedef enum {
     HA_SCR_IDLE = 0,
     HA_SCR_DOORBELL,
     HA_SCR_FIRE,
-    HA_SCR_FIRE_DOORBELL,
     HA_SCR_LINK_OK,
     HA_SCR_LINK_LOST,
     HA_SCR_LINK_NOT_FOUND,

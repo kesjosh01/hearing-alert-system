@@ -161,10 +161,41 @@ static void test_fire_beats_doorbell(void) {
     CHECK_EQ(ha_led_engine_render(&e, 2500, rgb), HA_LED_FIRE);
 
     // Fire over (10 s after its last detection) while the doorbell hold
-    // (15 s after 2000 ms) is still running: the doorbell comes back.
+    // (15 s after 2000 ms) would still run: the doorbell is NOT shown late
+    // (2026-12-08: a doorbell during a fire is ignored, like on the wearable).
     CHECK_EQ(ha_led_engine_state(&e, 10599), HA_LED_FIRE);
-    CHECK_EQ(ha_led_engine_render(&e, 10600, rgb), HA_LED_DOORBELL);
-    CHECK_RGB(rgb, 0, 190, 255); // breathing restarts bright
+    CHECK_EQ(ha_led_engine_render(&e, 10600, rgb), HA_LED_IDLE);
+    // The same ring still heard after the fire stays dark ...
+    ha_led_engine_detect(&e, HA_LED_DOORBELL, 11000);
+    CHECK_EQ(ha_led_engine_state(&e, 11000), HA_LED_IDLE);
+    // ... until the S3 sends a new doorbell alert (re-armed after 5 s silence).
+    ha_led_engine_rearm(&e, HA_LED_DOORBELL);
+    ha_led_engine_detect(&e, HA_LED_DOORBELL, 17000);
+    CHECK_EQ(ha_led_engine_render(&e, 17000, rgb), HA_LED_DOORBELL);
+    CHECK_RGB(rgb, 0, 190, 255); // breathing starts bright
+
+    // Fire and doorbell in the same window (fire reported first): fire only.
+    ha_led_engine_init(&e, &c, 0);
+    ha_led_engine_set_linked(&e, true, 0);
+    ha_led_engine_clear(&e);
+    ha_led_engine_rearm(&e, HA_LED_FIRE);     // both published together
+    ha_led_engine_rearm(&e, HA_LED_DOORBELL);
+    ha_led_engine_detect(&e, HA_LED_FIRE, 1000);
+    ha_led_engine_detect(&e, HA_LED_DOORBELL, 1000);
+    CHECK_EQ(ha_led_engine_state(&e, 1000), HA_LED_FIRE);
+    CHECK_EQ(ha_led_engine_state(&e, 11000), HA_LED_IDLE); // never cyan after it
+
+    // A fire the user dismissed on the wearable does not hide a doorbell:
+    // the wearable shows that doorbell too.
+    ha_led_engine_init(&e, &c, 0);
+    ha_led_engine_set_linked(&e, true, 0);
+    ha_led_engine_clear(&e);
+    ha_led_engine_detect(&e, HA_LED_FIRE, 1000);
+    ha_led_engine_dismiss(&e, HA_LED_FIRE, 1500);
+    ha_led_engine_detect(&e, HA_LED_FIRE, 2000); // alarm still sounding, muted
+    ha_led_engine_rearm(&e, HA_LED_DOORBELL);    // new doorbell event sent
+    ha_led_engine_detect(&e, HA_LED_DOORBELL, 2000);
+    CHECK_EQ(ha_led_engine_state(&e, 2000), HA_LED_DOORBELL);
 }
 
 static void test_back_to_idle(void) {
@@ -265,14 +296,13 @@ static void test_dismiss(void) {
     CHECK_EQ(ha_led_engine_state(&e, 69999), HA_LED_FIRE);
     CHECK_EQ(ha_led_engine_state(&e, 70000), HA_LED_IDLE); // normal hold end
 
-    // Dismissing fire uncovers a doorbell that is still active; dismissing
-    // both (fire screen with bell badge) leaves idle.
+    // A doorbell cut off by a fire does not come back when the fire is
+    // dismissed (the wearable shows only the fire, 2026-12-08).
     ha_led_engine_detect(&e, HA_LED_DOORBELL, 100000);
-    ha_led_engine_detect(&e, HA_LED_FIRE, 100000);
-    CHECK_EQ(ha_led_engine_state(&e, 100000), HA_LED_FIRE);
+    CHECK_EQ(ha_led_engine_state(&e, 100000), HA_LED_DOORBELL);
+    ha_led_engine_detect(&e, HA_LED_FIRE, 100500);
+    CHECK_EQ(ha_led_engine_state(&e, 100500), HA_LED_FIRE);
     ha_led_engine_dismiss(&e, HA_LED_FIRE, 101000);
-    CHECK_EQ(ha_led_engine_state(&e, 101000), HA_LED_DOORBELL);
-    ha_led_engine_dismiss(&e, HA_LED_DOORBELL, 101000);
     CHECK_EQ(ha_led_engine_state(&e, 101000), HA_LED_IDLE);
     ha_led_engine_detect(&e, HA_LED_DOORBELL, 102000); // same ring still heard
     CHECK_EQ(ha_led_engine_state(&e, 102000), HA_LED_IDLE);

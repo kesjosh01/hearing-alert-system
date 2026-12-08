@@ -277,8 +277,6 @@ static bool represented(uint32_t event_id) {
     switch (s_scene.screen) {
     case HA_SCR_FIRE: return event_id == HA_EVENT_FIRE_ALARM;
     case HA_SCR_DOORBELL: return event_id == HA_EVENT_DOORBELL;
-    case HA_SCR_FIRE_DOORBELL:
-        return event_id == HA_EVENT_FIRE_ALARM || event_id == HA_EVENT_DOORBELL;
     default: return false;
     }
 }
@@ -311,6 +309,14 @@ static void ack_unshown(void) {
 static void on_alert(const ha_alert_t *a) {
     int64_t now = now_ms();
     ha_ui_cmd_t cmd = ha_presenter_on_alert(&s_pres, a->event_id, now);
+    if (cmd.ignored) {
+        // Doorbell during a fire (2026-12-08): deliberately not shown. Confirm
+        // it so the S3 stops resending it and its next alerts are not held up.
+        ESP_LOGI(TAG, "alert 0x%08" PRIx32 " seq=%" PRIu32 " ignored during the fire alarm; ACK",
+                 a->event_id, a->seq);
+        ha_receiver_alert_displayed(a);
+        return;
+    }
     bool drawn = apply(cmd, now);
     if (cmd.shown && drawn) {
         acked_one(a); // ACK: the alert is on screen

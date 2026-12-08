@@ -150,25 +150,20 @@ static void draw_doorbell(const ha_scene_t *s, ha_canvas_t *c) {
     ha_gfx_annulus(c, CX, CY, 112, 119, s->blink ? HA_WHITE : HA_BLACK); // rim blink
 }
 
-static void draw_fire(const ha_scene_t *s, ha_canvas_t *c, bool doorbell_badge) {
+static void draw_fire(const ha_scene_t *s, ha_canvas_t *c) {
     // Demo starts an alert with the "on" (red) frame; blink=false is that frame.
+    // A doorbell during a fire is not shown at all (2026-12-08: no bell badge).
     bool on = !s->blink;
     uint16_t bg = on ? HA_RED : HA_BLACK;
     ha_gfx_fill(c, bg);
     warn_icon(c, CX, 88, on ? HA_WHITE : HA_RED, bg); // red like the fire LED
     ha_gfx_text_center(c, &ha_font_large, "긴급", CX, 172, HA_WHITE);
-    if (doorbell_badge) {
-        // Steady doorbell-cyan badge with a black bell (upper right, inside the circle).
-        ha_gfx_circle(c, 186, 60, 24, HA_TEAL);
-        bell_icon(c, 186, 58, HA_BLACK, 2, 5);
-    }
 }
 
 void ha_scene_draw(const ha_scene_t *s, ha_canvas_t *c) {
     switch (s->screen) {
     case HA_SCR_DOORBELL: draw_doorbell(s, c); break;
-    case HA_SCR_FIRE: draw_fire(s, c, false); break;
-    case HA_SCR_FIRE_DOORBELL: draw_fire(s, c, true); break;
+    case HA_SCR_FIRE: draw_fire(s, c); break;
     case HA_SCR_LINK_OK:
     case HA_SCR_LINK_LOST:
     case HA_SCR_LINK_NOT_FOUND: draw_link(s, c); break;
@@ -186,7 +181,6 @@ const char *ha_screen_name(ha_screen_t s) {
     case HA_SCR_IDLE: return "IDLE";
     case HA_SCR_DOORBELL: return "DOORBELL";
     case HA_SCR_FIRE: return "FIRE";
-    case HA_SCR_FIRE_DOORBELL: return "FIRE+DOORBELL";
     case HA_SCR_LINK_OK: return "LINK_OK";
     case HA_SCR_LINK_LOST: return "LINK_LOST";
     case HA_SCR_LINK_NOT_FOUND: return "LINK_NOT_FOUND";
