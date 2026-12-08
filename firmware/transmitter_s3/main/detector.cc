@@ -3,7 +3,9 @@
 #include <cstdlib>
 #include <cstring>
 
+#include "alert_timing.h"
 #include "detection.h"
+#include "ha_config.h"
 #include "dscnn_runner.h"
 #include "esp_heap_caps.h"
 #include "esp_log.h"
@@ -18,6 +20,7 @@ namespace {
 constexpr char TAG[] = "ha_detect";
 constexpr uint8_t cuts[] = {HA_FIRE_CUT, HA_BELL_CUT};
 constexpr uint8_t required_hits[] = {HA_FIRE_REQUIRED_HITS, HA_BELL_REQUIRED_HITS};
+constexpr unsigned decision_hop_ms = 500;
 static_assert(HA_HOP_SAMPLES * 2 == hearing::kAudioSamples);
 int16_t window[hearing::kAudioSamples];
 hearing::FrontendWorkspace frontend;
@@ -25,9 +28,12 @@ hearing::FrontendWorkspace frontend;
 struct Decisions {
     ha_presence_t presence{};
     ha_episode_t fire{}, bell{};
+    ha_alert_timing_t timing{};
+    ha_doorbell_delivery_t doorbell_delivery{};
 
     void gap(int64_t now) {
         presence = {};
+        timing = {};
         ha_episode_gap(&fire, now);
         ha_episode_gap(&bell, now);
     }
@@ -35,18 +41,34 @@ struct Decisions {
     void update(const uint8_t scores[3], int64_t now) {
         bool present[2];
         ha_presence_update(&presence, scores, cuts, required_hits, HA_FIRE_REQUIRES_ARGMAX, present);
+
+        bool fire_now = present[0];
+        bool queue_doorbell;
+        const ha_episode_t bell_before = bell;
+        if constexpr (HA_DOORBELL_MAX_EVENT_MS > 0) {
+            const auto timed = ha_alert_timing_update(&timing, now, HA_DOORBELL_MAX_EVENT_MS,
+                                                      decision_hop_ms, presence.votes[0] & 1u,
+                                                      presence.votes[1] & 1u, present[0], present[1]);
+            fire_now = timed.fire_present;
+            ha_doorbell_delivery_update(
+                &doorbell_delivery, &bell, timed.doorbell_confirmed, now,
+                CONFIG_HA_POL_DOORBELL_REARM_MS, HA_TTL_DOORBELL_MS);
+            queue_doorbell = doorbell_delivery.pending;
+        } else {
+            queue_doorbell = ha_episode_update(&bell, present[1], now, CONFIG_HA_POL_DOORBELL_REARM_MS, 0, 1);
+        }
         uint32_t ids[2];
         ha_episode_t *episodes[2];
         ha_episode_t before[2];
         size_t n = 0;
         before[n] = fire;
-        if (ha_episode_update(&fire, present[0], now, CONFIG_HA_POL_FIRE_REARM_MS,
+        if (ha_episode_update(&fire, fire_now, now, CONFIG_HA_POL_FIRE_REARM_MS,
                               CONFIG_HA_POL_FIRE_REALERT_MS, CONFIG_HA_POL_FIRE_MAX_ALERTS)) {
             episodes[n] = &fire;
             ids[n++] = HA_EVENT_FIRE_ALARM;
         }
-        before[n] = bell;
-        if (ha_episode_update(&bell, present[1], now, CONFIG_HA_POL_DOORBELL_REARM_MS, 0, 1)) {
+        before[n] = bell_before;
+        if (queue_doorbell) {
             episodes[n] = &bell;
             ids[n++] = HA_EVENT_DOORBELL;
         }
@@ -54,13 +76,15 @@ struct Decisions {
             ha_publish_result_t results[2];
             ha_publish_events(ids, n, results, nullptr);
             for (size_t i = 0; i < n; ++i) {
+                const bool delayed_bell = HA_DOORBELL_MAX_EVENT_MS > 0 && ids[i] == HA_EVENT_DOORBELL;
                 if (results[i] == HA_PUBLISH_OK || results[i] == HA_PUBLISH_OK_EVICTED_OLDEST) {
+                    if (delayed_bell) doorbell_delivery.pending = false;
                     ESP_LOGI(TAG, "detected %s at %lld ms -> %s", ha_event_name(ids[i]),
                              (long long)now, ha_publish_result_name(results[i]));
                 } else {
-                    // Not queued: forget this window so the alert is not used up.
-                    // The next window that still detects the sound retries it.
-                    *episodes[i] = before[i];
+                    // A confirmed delayed doorbell retries independently of
+                    // audio. The other paths still retry on later presence.
+                    if (!delayed_bell) *episodes[i] = before[i];
                     ESP_LOGW(TAG, "detected %s at %lld ms, publish rejected: %s; retry next window",
                              ha_event_name(ids[i]), (long long)now, ha_publish_result_name(results[i]));
                 }
@@ -80,6 +104,10 @@ void run(uint8_t *arena) {
     }
     ESP_LOGI(TAG, "%s ready, tensor arena %u/%u bytes", HA_MODEL_NAME, (unsigned)runner.ArenaUsedBytes(),
              (unsigned)CONFIG_HA_DET_ARENA_BYTES);
+    if constexpr (HA_DOORBELL_MAX_EVENT_MS > 0) {
+        ESP_LOGI(TAG, "event timing: doorbell limit %d ms, hop %u ms",
+                 HA_DOORBELL_MAX_EVENT_MS, decision_hop_ms);
+    }
     esp_err_t err = ha_mic_start();
     if (err != ESP_OK) {
         ESP_LOGE(TAG, "microphone startup failed: %s", esp_err_to_name(err));

@@ -74,7 +74,7 @@ INMP441 → ESP32-S3 I2S 입력
 
 2026-11-14까지 YAMNet 기준 학습·고정 평가, 경량 DS-CNN baseline, YAMNet distillation, 공개 정답 확장 및 후속 모델 비교·int8 변환을 완료했습니다. 후속 연구의 optimizer 학습 33회와 BN 통계 보정 결과를 [현재 진행 상황](docs/ml/DEVELOPMENT_STATUS_2026-11-14.md)에 정리했습니다. 저장된 YAMNet·DS-CNN 계열 체크포인트 127개는 smoke/integration 점검용 실행을 구분해 [색인과 원본 파일](ml/models/checkpoints_20261114/README.md)로 보관합니다.
 
-제품 S3와 LED S3의 기본 모델은 [domestic_alarm_full_20261204](ml/models/domestic_alarm_full_20261204/README.md)입니다. 직전 모델은 `HA_S3_MODEL=domestic_alarm_full_20261203`으로 선택할 수 있습니다.
+제품 S3와 LED S3의 기본 모델은 [domestic_alarm_full_20261204](ml/models/domestic_alarm_full_20261204/README.md)입니다. 제품 S3에서만 필요하면 `HA_S3_MODEL=domestic_alarm_full_20261203`으로 직전 모델을 선택할 수 있습니다. LED S3는 1204로 고정됩니다.
 
 2026-11-14의 전체 후보는 [native40_r06_v1](ml/models/pursuit_20261114/README.md)입니다. 실제 학습한 88,280-byte int8 모델과 C++ 헤더, 전처리·출력 계약·SHA-256을 제공합니다. 기존 16 kHz mono PCM16 → 1초 98×40 log-Mel 입력과 맞으며, 통신 담당자는 **[모델 연결 안내](docs/ml/MODEL_HANDOFF.md)**에서 파일 위치·시간 판정·기존 UDP 이벤트 ID 매핑·양 보드의 추가 통합 지점을 확인할 수 있습니다.
 
