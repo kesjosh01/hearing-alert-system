@@ -54,12 +54,13 @@ case "$s3_project" in
     product) projects[s3]=transmitter_s3; s3_prefix=ml_s3; s3_label="transmitter_s3 (LED 없음, 소리 감지 + 통신)" ;;
     *) fail "알 수 없는 HA_S3_PROJECT: $s3_project (hardware 또는 product)" ;;
 esac
+default_model=$(<"$root/ml/models/default_model.txt")
 if [[ $s3_project == hardware ]]; then
-    s3_model=domestic_alarm_full_20261204
+    s3_model=$default_model
     [[ -z ${HA_S3_MODEL:-} || ${HA_S3_MODEL} == "$s3_model" ]] || \
-        fail "s3_hardware_control은 domestic_alarm_full_20261204만 사용합니다. HA_S3_MODEL 설정을 제거하세요."
+        fail "s3_hardware_control은 ${s3_model}만 사용합니다. HA_S3_MODEL 설정을 제거하세요."
 else
-    s3_model=${HA_S3_MODEL:-domestic_alarm_full_20261204}
+    s3_model=${HA_S3_MODEL:-$default_model}
 fi
 case "$s3_model" in
     domestic_alarm_full_20261204) s3_suffix=_domestic_alarm_full_20261204 ;;

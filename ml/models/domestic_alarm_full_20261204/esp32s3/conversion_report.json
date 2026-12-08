@@ -19,7 +19,7 @@
     -128
   ],
   "integer_cuts": [
-    80,
+    30,
     240
   ],
   "calibration_windows": 830,

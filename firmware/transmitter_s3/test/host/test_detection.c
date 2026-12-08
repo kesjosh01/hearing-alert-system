@@ -29,11 +29,11 @@ static void legacy_presence(void) {
 }
 
 static void fire_and_doorbell_presence(void) {
-    const uint8_t cuts[] = {80, 240};
+    const uint8_t cuts[] = {30, 240};
     const uint8_t required_hits[] = {2, 3};
     const uint8_t rows[][3] = {
-        {79, 20, 157}, {79, 20, 157},
-        {80, 20, 156}, {79, 20, 157}, {80, 20, 156},
+        {29, 20, 207}, {29, 20, 207},
+        {30, 20, 206}, {29, 20, 207}, {30, 20, 206},
         {30, 200, 26}, {30, 200, 26}, {30, 200, 26},
         {8, 240, 8}, {8, 240, 8}, {8, 239, 9},
         {8, 240, 8}, {8, 240, 8}, {0, 255, 1},
@@ -41,8 +41,8 @@ static void fire_and_doorbell_presence(void) {
     const bool want[][2] = {
         {0,0}, {0,0},
         {0,0}, {0,0}, {1,0},
-        {0,0}, {0,0}, {0,0},
-        {0,0}, {0,0}, {0,0},
+        {1,0}, {1,0}, {1,0},
+        {1,0}, {0,0}, {0,0},
         {0,0}, {0,0}, {0,1},
     };
     verify_presence(rows, want, sizeof(rows) / sizeof(rows[0]), cuts, required_hits, false);

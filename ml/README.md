@@ -1,6 +1,6 @@
 # 머신러닝
 
-현재 모델·후속 학습 결과는 [2026-11-14 개발 현황](../docs/ml/DEVELOPMENT_STATUS_2026-11-14.md), 파일 위치와 통신 연결은 [모델 인계 안내](../docs/ml/MODEL_HANDOFF.md)를 확인합니다. 최신 int8 후보는 [native40_r06_v1](models/pursuit_20261114/README.md)이며 기존 98×40 전처리와 맞습니다. [체크포인트 127개와 색인](models/checkpoints_20261114/README.md)을 함께 보관합니다. 아래 확장·개선 수치는 이전 단계의 기록입니다.
+PC 추론과 두 S3 송신기의 기본 모델은 [domestic_alarm_full_20261204](models/domestic_alarm_full_20261204/README.md)입니다. 과거 학습 결과는 [2026-11-14 개발 현황](../docs/ml/DEVELOPMENT_STATUS_2026-11-14.md), 파일 위치와 통신 연결은 [모델 인계 안내](../docs/ml/MODEL_HANDOFF.md)를 확인합니다. 당시 int8 후보는 [native40_r06_v1](models/pursuit_20261114/README.md)이며 기존 98×40 전처리와 맞습니다. [체크포인트 127개와 색인](models/checkpoints_20261114/README.md)을 함께 보관합니다. 아래 확장·개선 수치는 이전 단계의 기록입니다.
 
 
 - `datasets/`: 음향 데이터 및 출처·수집 조건 안내를 관리할 예정입니다.
