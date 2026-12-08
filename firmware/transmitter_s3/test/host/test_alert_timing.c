@@ -36,15 +36,25 @@ static void ambiguous_bell_stays_latched_during_silence(void) {
 }
 
 static void fire_immediately_cancels_a_doorbell_candidate(void) {
+    const uint8_t cuts[] = {30, 240}, hits[] = {1, 3};
+    const uint8_t scores[][3] = {
+        {0, 240, 16}, {0, 240, 16}, {0, 240, 16},
+        {30, 0, 226}, {29, 0, 227}, {0, 0, 255},
+    };
     ha_alert_timing_t state = {0};
-    tick(&state, 0, false, true, false, false);
-    tick(&state, 500, false, true, false, false);
-    tick(&state, 1000, false, true, false, true);
-    tick(&state, 1500, true, false, false, false);
-    ha_timed_alerts_t timed = tick(&state, 2000, true, false, true, false);
-    assert(timed.fire_present && !timed.doorbell_confirmed);
-    assert(!tick(&state, 2500, false, false, true, false).doorbell_confirmed);
-    assert(!tick(&state, 3000, false, false, false, false).doorbell_confirmed);
+    ha_presence_t history = {0};
+    ha_episode_t fire = {0};
+    for (unsigned i = 0; i < sizeof(scores) / sizeof(scores[0]); ++i) {
+        bool present[2];
+        ha_presence_update(&history, scores[i], cuts, hits, 1, false, present);
+        const int64_t now = i * HOP_MS;
+        ha_timed_alerts_t timed = tick(&state, now, history.votes[0] & 1u,
+                                      history.votes[1] & 1u, present[0], present[1]);
+        assert(present[1] == (i == 2));
+        assert(timed.fire_present == (i == 3));
+        assert(!timed.doorbell_confirmed);
+        assert(ha_episode_update(&fire, timed.fire_present, now, 10000, 30000, 10) == (i == 3));
+    }
 }
 
 static void long_and_repeating_sounds_need_fire_votes(void) {

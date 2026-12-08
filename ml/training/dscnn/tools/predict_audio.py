@@ -72,6 +72,7 @@ def predict(bundle,audio,backend="int8"):
         detected = presence(
             scores, policy["integer_cuts"], required_hits,
             fire_requires_argmax=fire_requires_argmax,
+            fire_window_ticks=policy.get("fire_window_ticks", 3),
         ).any(axis=0)
         alerts = [label for label, hit in zip(("fire_alarm", "doorbell"), detected) if hit]
         decision = {"predicted_label": alerts[0] if alerts else "other"}

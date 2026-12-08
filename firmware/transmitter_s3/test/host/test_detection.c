@@ -4,11 +4,11 @@
 
 static void verify_presence(const uint8_t rows[][3], const bool want[][2], unsigned count,
                             const uint8_t cuts[2], const uint8_t required_hits[2],
-                            bool fire_requires_argmax) {
+                            unsigned fire_window_ticks, bool fire_requires_argmax) {
     ha_presence_t history = {0};
     for (unsigned i = 0; i < count; ++i) {
         bool present[2];
-        ha_presence_update(&history, rows[i], cuts, required_hits, fire_requires_argmax, present);
+        ha_presence_update(&history, rows[i], cuts, required_hits, fire_window_ticks, fire_requires_argmax, present);
         assert(present[0] == want[i][0] && present[1] == want[i][1]);
     }
 }
@@ -25,27 +25,27 @@ static void legacy_presence(void) {
         {0,0}, {0,0}, {1,0}, {0,0}, {0,1}, {0,1}, {0,1},
         {0,0}, {0,0}, {0,0}, {1,0}
     };
-    verify_presence(rows, want, sizeof(rows) / sizeof(rows[0]), cuts, required_hits, true);
+    verify_presence(rows, want, sizeof(rows) / sizeof(rows[0]), cuts, required_hits, 3, true);
 }
 
 static void fire_and_doorbell_presence(void) {
     const uint8_t cuts[] = {30, 240};
-    const uint8_t required_hits[] = {2, 3};
+    const uint8_t required_hits[] = {1, 3};
     const uint8_t rows[][3] = {
-        {29, 20, 207}, {29, 20, 207},
+        {30, 20, 206}, {29, 20, 207},
         {30, 20, 206}, {29, 20, 207}, {30, 20, 206},
         {30, 200, 26}, {30, 200, 26}, {30, 200, 26},
         {8, 240, 8}, {8, 240, 8}, {8, 239, 9},
         {8, 240, 8}, {8, 240, 8}, {0, 255, 1},
     };
     const bool want[][2] = {
-        {0,0}, {0,0},
-        {0,0}, {0,0}, {1,0},
+        {1,0}, {0,0},
+        {1,0}, {0,0}, {1,0},
         {1,0}, {1,0}, {1,0},
-        {1,0}, {0,0}, {0,0},
+        {0,0}, {0,0}, {0,0},
         {0,0}, {0,0}, {0,1},
     };
-    verify_presence(rows, want, sizeof(rows) / sizeof(rows[0]), cuts, required_hits, false);
+    verify_presence(rows, want, sizeof(rows) / sizeof(rows[0]), cuts, required_hits, 1, false);
 }
 
 static void episodes(void) {
