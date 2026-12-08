@@ -18,9 +18,8 @@
 namespace {
 constexpr char TAG[] = "ha_detect";
 constexpr uint8_t cuts[] = {HA_FIRE_CUT, HA_BELL_CUT};
-// These are fixed detection policy constants, not menuconfig options.
-constexpr uint8_t required_hits[] = {2, 2};
-constexpr bool fire_requires_argmax = true;
+constexpr uint8_t required_hits[] = {HA_FIRE_REQUIRED_HITS, HA_BELL_REQUIRED_HITS};
+constexpr bool fire_requires_argmax = HA_FIRE_REQUIRES_ARGMAX;
 static_assert(HA_HOP_SAMPLES * 2 == hearing::kAudioSamples);
 int16_t window[hearing::kAudioSamples];
 hearing::FrontendWorkspace frontend;

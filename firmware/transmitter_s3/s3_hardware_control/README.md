@@ -1,6 +1,6 @@
 # T7 S3 하드웨어 제어 펌웨어
 
-LILYGO T7 S3 v1.2에서 INMP441 마이크의 오디오를 수집하고, `domestic_alarm_full_20261203` 모델로 소리를 분류해 WS2811 LED 3개에 색상과 패턴으로 표시하는 ESP-IDF 펌웨어입니다. 팀 프로젝트의 기존 SoftAP/UDP 송신기도 시작하므로 웨어러블 수신기로 이벤트를 전달합니다.
+LILYGO T7 S3 v1.2에서 INMP441 마이크의 오디오를 수집하고, `domestic_alarm_full_20261204` 모델로 소리를 분류해 WS2811 LED 3개에 색상과 패턴으로 표시하는 ESP-IDF 펌웨어입니다. 팀 프로젝트의 기존 SoftAP/UDP 송신기도 시작하므로 웨어러블 수신기로 이벤트를 전달합니다.
 
 ## 하드웨어 연결
 
@@ -20,6 +20,8 @@ INMP441의 L/R 핀이 GND이면 왼쪽 슬롯, 3.3V이면 오른쪽 슬롯을 �
 ## LED 표시 동작
 
 GPIO10으로 WS2811 LED 3개를 같은 RGB 값과 패턴으로 제어합니다. 기본 전송은 800 kHz, RGB 바이트 순서이며, `menuconfig`의 **S3 hardware control**에서 색상 순서를 GRB로 바꾸거나 400 kHz 모드를 선택할 수 있습니다.
+
+이 펌웨어는 `domestic_alarm_full_20261204` 판정 정책을 사용합니다. 화재는 최근 3개 창 중 2개 이상에서 점수가 80 이상이면 감지하며 순위 제한은 없습니다. 초인종은 3개 창 모두에서 초인종이 1위이고 점수가 240 이상이어야 감지합니다.
 
 | 상태 | 색상 | 밝기·패턴 |
 | --- | --- | --- |
@@ -42,7 +44,7 @@ GPIO10으로 WS2811 LED 3개를 같은 RGB 값과 패턴으로 제어합니다. 
 ./tools/flash.sh s3         # S3만
 ```
 
-이 프로젝트는 `ml/models/domestic_alarm_full_20261203/esp32s3/model_int8.tflite`를 고정 사용합니다. 저장소 도구의 빌드 결과는 `build/ml_s3hw_domestic_alarm_full_20261203`에 생깁니다. `flash.sh`는 `~/esp/esp-idf`(또는 `IDF_PATH`)의 ESP-IDF를 씁니다. 이 프로젝트에서 확인한 ESP-IDF 버전은 6.1.0입니다. 이 폴더의 `dependencies.lock`은 ESP-IDF 6.1.0으로 만들어져 있어서, 다른 버전으로 빌드하면 컴포넌트 관리자가 이 파일을 고쳐 쓸 수 있습니다. 그 변경은 커밋하지 않아도 됩니다.
+이 프로젝트는 `ml/models/domestic_alarm_full_20261204/esp32s3/model_int8.tflite`를 고정 사용합니다. 저장소 도구의 빌드 결과는 `build/ml_s3hw_domestic_alarm_full_20261204`에 생깁니다. `flash.sh`는 `~/esp/esp-idf`(또는 `IDF_PATH`)의 ESP-IDF를 씁니다. 이 프로젝트에서 확인한 ESP-IDF 버전은 6.1.0입니다. 이 폴더의 `dependencies.lock`은 ESP-IDF 6.1.0으로 만들어져 있어서, 다른 버전으로 빌드하면 컴포넌트 관리자가 이 파일을 고쳐 쓸 수 있습니다. 그 변경은 커밋하지 않아도 됩니다.
 
 ### 이 폴더에서 직접 빌드
 
@@ -65,10 +67,10 @@ idf.py -B build build
 idf.py -B build -p COM8 flash monitor
 ```
 
-부팅 로그에 `domestic_alarm_full_20261203 ready`가 표시됩니다. 이 프로젝트는 다른 모델을 선택하는 설정을 제공하지 않습니다. 모델 정책의 점수 임계값은 화재경보 160, 초인종 162입니다.
+부팅 로그에 `domestic_alarm_full_20261204 ready`가 표시됩니다. 이 프로젝트는 다른 모델을 선택하는 설정을 제공하지 않습니다. 모델 정책의 점수 임계값은 화재경보 80, 초인종 240입니다.
 
 ## 참고 사항
 
-- 모델 선택은 제공하지 않으며, `domestic_alarm_full_20261203`만 빌드에 포함합니다. CMake가 release manifest와 변환 보고서의 TFLite SHA-256·크기, 클래스 순서, 프런트엔드 호환성과 임계값 일치를 확인합니다.
+- 모델 선택은 제공하지 않으며, `domestic_alarm_full_20261204`만 빌드에 포함합니다. CMake가 release manifest와 변환 보고서의 TFLite SHA-256·크기, 클래스 순서, 프런트엔드 호환성과 임계값 일치를 확인합니다.
 - 모델 메타데이터에는 보드 검증이 완료되지 않은 것으로 기록되어 있습니다. PC에서의 제한된 평가가 현장 성능을 보증하지 않으므로 실제 사용 전 보드에서 화재경보와 초인종을 반복 검증해야 합니다.
 - 빌드 성공은 실물 마이크 입력, LED 색상, 무선 수신 동작을 검증한 것이 아닙니다. 보드에 연결한 뒤 각 기능을 별도로 시험해야 합니다.

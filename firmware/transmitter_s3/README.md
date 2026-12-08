@@ -1,6 +1,6 @@
 # LILYGO T7 S3 v1.1 송신부
 
-제품 송신기 T7 S3는 INMP441 오디오를 직접 분류하고 XIAO ESP32-C6에 알림을 보냅니다. 마이크는 16 kHz로 수집하며, 최근 1초의 PCM을 0.5초마다 int8 DS-CNN에 입력합니다. 제품 송신기의 기본 모델은 `domestic_alarm_full_20261204`이며 임계값은 화재 80, 초인종 240입니다. 최근 3개 창 중 2개 이상에서 목표 클래스가 1위이고 점수가 임계값에 도달하면 판정합니다. 오디오가 끊기면 연속 창을 새로 모읍니다. GPIO10 WS2811 LED를 포함한 하드웨어 제어 송신기는 [`s3_hardware_control`](s3_hardware_control/README.md)에서 별도로 안내합니다.
+제품 송신기 T7 S3는 INMP441 오디오를 직접 분류하고 XIAO ESP32-C6에 알림을 보냅니다. 마이크는 16 kHz로 수집하며, 최근 1초의 PCM을 0.5초마다 `domestic_alarm_full_20261204` int8 DS-CNN에 입력합니다. 최근 3개 창 기준으로 화재는 2개 이상에서 점수 80 이상이면 감지하고, 초인종은 3개 모두에서 1위이면서 점수 240 이상이어야 감지합니다. 화재 판정에는 1위 조건을 적용하지 않습니다. 오디오가 끊기면 연속 창을 새로 모읍니다. GPIO10 WS2811 LED를 포함한 하드웨어 제어 송신기는 [`s3_hardware_control`](s3_hardware_control/README.md)에서 별도로 안내합니다.
 
 | 부품 핀 | 연결 |
 | --- | --- |
@@ -16,7 +16,7 @@ L/R은 모듈에서 논리 레벨을 정하는 입력입니다. 보드에 이미
 | 초인종 | `0x101`, 한 사건에 1회. 5초간 감지가 없으면 재무장 |
 | 기타 | 송신 없음 |
 
-`main/microphone.c`는 I2S 수집, `main/detector.cc`는 창 조립·추론·발행, `main/detection.c`는 2/3 판정과 반복 제어를 담당합니다. 모델 파일과 임계값은 같은 모델 디렉터리에서 빌드합니다. 무선 재전송은 기존 `ha_sender`가 원래 순번으로 수행합니다. 송신 큐가 알림을 거절하면(`QUEUE_FULL`·`BUSY` 등) 그 창의 판정을 없던 것으로 되돌려 알림 횟수를 소모하지 않고, 소리가 계속 감지되는 다음 창에서 다시 발행합니다.
+`main/microphone.c`는 I2S 수집, `main/detector.cc`는 창 조립·추론·발행, `main/detection.c`는 모델별 창 판정과 반복 제어를 담당합니다. 모델 파일과 판정 정책은 같은 모델 디렉터리에서 빌드합니다. 무선 재전송은 기존 `ha_sender`가 원래 순번으로 수행합니다. 송신 큐가 알림을 거절하면(`QUEUE_FULL`·`BUSY` 등) 그 창의 판정을 없던 것으로 되돌려 알림 횟수를 소모하지 않고, 소리가 계속 감지되는 다음 창에서 다시 발행합니다.
 
 ## 빌드·설정
 
@@ -46,9 +46,9 @@ HA_S3_PROJECT=product ./tools/flash.sh --build-only both
 HA_S3_PROJECT=product ./tools/flash.sh both
 ```
 
-송신기 모니터는 플래시할 때 출력된 명령으로 엽니다. 부팅 로그에 `domestic_alarm_full_20261203 ready`가 뜨는지 확인합니다. 화재음과 초인종을 각각 재생하고 S3의 `detected`·`TX`, C6의 화면·진동과 `EVENT displayed`, S3의 같은 순번·ID `ACK`를 확인합니다. 필요하면 제품 프로젝트에 한해 `HA_S3_MODEL`로 다른 모델을 선택합니다. 모델마다 별도 빌드 디렉터리를 사용합니다.
+송신기 모니터는 플래시할 때 출력된 명령으로 엽니다. 부팅 로그에 `domestic_alarm_full_20261204 ready`가 뜨는지 확인합니다. 화재음과 초인종을 각각 재생하고 S3의 `detected`·`TX`, C6의 화면·진동과 `EVENT displayed`, S3의 같은 순번·ID `ACK`를 확인합니다. 필요하면 제품 프로젝트에 한해 `HA_S3_MODEL`로 다른 모델을 선택합니다. 모델마다 별도 빌드 디렉터리를 사용합니다.
 
-[2026-12-03 모델의 출처·판정 정책·검증 범위](../../ml/models/domestic_alarm_full_20261203/README.md)
+[2026-12-04 모델의 출처·판정 정책·검증 범위](../../ml/models/domestic_alarm_full_20261204/README.md)
 
 ## ML·제어 팀용 연결 안내
 

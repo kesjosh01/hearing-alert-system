@@ -2,7 +2,7 @@
 
 1초 PCM16 → 98×40 log-Mel → int8 TFLM 모델의 연결 코드다. 실제 마이크·ESP-IDF 앱·알림·통신 로직은 포함하지 않는다. [Python 모델과 개발 규약](../../../ml/training/dscnn/README.md)을 먼저 확인한다.
 
-2026-11-14 최신 후보와 실제 통신 ID 매핑은 [모델 연결 안내](../../../docs/ml/MODEL_HANDOFF.md)에 정리했다. [`native40_r06_v1`](../../../ml/models/pursuit_20261114/README.md)의 98×40 전처리·확률 출력은 이 runner의 입력·출력 계약과 맞는다. `Classify()` 이후의 2/3 시간 판정·이벤트 생성·반복 알림 제어는 제품 앱의 `main/detector.cc`와 `main/detection.c`가 담당한다. logits 출력 후보와 96×64 후보는 이 확률 경로에 그대로 대입하지 않는다.
+현재 제품 송신기와 하드웨어 제어 송신기는 [`domestic_alarm_full_20261204`](../../../ml/models/domestic_alarm_full_20261204/README.md)를 사용한다. 98×40 전처리와 확률 출력은 이 runner의 입력·출력 계약과 맞으며, `Classify()` 이후의 모델별 시간 판정·이벤트 생성·반복 알림 제어는 각 앱의 `main/detector.cc`와 `main/detection.c`가 담당한다. 과거의 `native40_r06_v1` 후보는 [모델 연결 안내](../../../docs/ml/MODEL_HANDOFF.md)에 별도 기록되어 있다.
 
 - `log_mel_frontend.cc`: float32 radix-2 FFT, sparse Mel 필터, 자연로그, int8 양자화. 작업 버퍼는 호출자가 소유하고 내부 heap을 사용하지 않는다. Python과 같은 periodic Hann·진폭·round-half-away-from-zero 규약이다.
 - `include/frontend_tables.h`: Python frontend에서 생성한 LUT와 규약 SHA256. 모델의 frontend 해시가 다르면 runner가 중단한다.
