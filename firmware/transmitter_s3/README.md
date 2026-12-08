@@ -18,6 +18,8 @@ L/R은 모듈에서 논리 레벨을 정하는 입력입니다. 보드에 이미
 
 `main/microphone.c`는 I2S 수집, `main/detector.cc`는 창 조립·추론·발행, `main/detection.c`는 모델별 창 판정과 반복 제어를 담당합니다. 모델 파일과 판정 정책은 같은 모델 디렉터리에서 빌드합니다. 무선 재전송은 기존 `ha_sender`가 원래 순번으로 수행합니다. 송신 큐가 알림을 거절하면(`QUEUE_FULL`·`BUSY` 등) 그 창의 판정을 없던 것으로 되돌려 알림 횟수를 소모하지 않고, 소리가 계속 감지되는 다음 창에서 다시 발행합니다.
 
+기본 모델에서는 초인종 점수 조건을 만족한 이력을 보관하고, 짧은 사건의 종료가 확인된 뒤 알림을 발행합니다. 화재 쪽 증거도 있는 소리는 최대 초인종 반복 길이에서 구한 16.5초 경계까지 확인합니다. 조건이 확정된 초인종 알림은 그때 소리가 끝나 있어도 C6로 송신합니다. 기존 화재 창 조건은 즉시 적용합니다. [시간 기준과 재생 결과](../../ml/models/domestic_alarm_full_20261204/README.md#송신기-사건-판정)
+
 ## 빌드·설정
 
 저장소 루트에서 실행합니다. sdkconfig는 `build/ml_s3/sdkconfig`에 생기며 Git에서 제외됩니다. 대상 칩은 `sdkconfig.defaults`에 `esp32s3`으로 지정돼 있습니다.
@@ -86,6 +88,15 @@ ha_publish_events(ids, 2, results, tokens);   // 순서와 무관하게 FIRE →
 cc -std=c11 -Wall -Wextra -Werror -Ifirmware/transmitter_s3/main \
   firmware/transmitter_s3/main/detection.c firmware/transmitter_s3/test/host/test_detection.c \
   -o /tmp/ha_detection_test && /tmp/ha_detection_test
+```
+
+시간 판정과 무음 중 송신 재시도 테스트도 저장소 루트에서 실행할 수 있습니다.
+
+```bash
+cc -std=c11 -Wall -Wextra -Werror -Ifirmware/transmitter_s3/main \
+  -Ifirmware/transmitter_s3/shared firmware/transmitter_s3/main/detection.c \
+  firmware/transmitter_s3/shared/alert_timing.c firmware/transmitter_s3/test/host/test_alert_timing.c \
+  -o /tmp/ha_alert_timing_test && /tmp/ha_alert_timing_test
 ```
 
 ## 두 보드 확인

@@ -58,10 +58,16 @@ function(ha_select_s3_model native_model_dir)
         endif()
         string(JSON fire_requires_argmax GET "${model_contract}" fire_requires_argmax)
     endif()
+    set(doorbell_limit_ms 0)
+    if(HA_S3_MODEL STREQUAL "domestic_alarm_full_20261204")
+        # 8.20 s x 2 in kr_user_doorbell_04.m4a, rounded up to the 500 ms hop.
+        set(doorbell_limit_ms 16500)
+    endif()
     target_include_directories(${COMPONENT_LIB} PRIVATE "${include_dir}")
     target_compile_definitions(${COMPONENT_LIB} PRIVATE HA_MODEL_NAME="${HA_S3_MODEL}"
                                HA_FIRE_CUT=${fire_cut} HA_BELL_CUT=${bell_cut}
                                HA_FIRE_REQUIRED_HITS=${fire_hits} HA_BELL_REQUIRED_HITS=${bell_hits}
-                               HA_FIRE_REQUIRES_ARGMAX=$<BOOL:${fire_requires_argmax}>)
-    message(STATUS "S3 sound detector: ${HA_S3_MODEL} (fire=${fire_cut}, doorbell=${bell_cut}, required windows=${fire_hits}/${bell_hits}, fire must rank first=${fire_requires_argmax})")
+                               HA_FIRE_REQUIRES_ARGMAX=$<BOOL:${fire_requires_argmax}>
+                               HA_DOORBELL_MAX_EVENT_MS=${doorbell_limit_ms})
+    message(STATUS "S3 sound detector: ${HA_S3_MODEL} (fire=${fire_cut}, doorbell=${bell_cut}, required windows=${fire_hits}/${bell_hits}, fire must rank first=${fire_requires_argmax}, doorbell event limit=${doorbell_limit_ms} ms)")
 endfunction()
