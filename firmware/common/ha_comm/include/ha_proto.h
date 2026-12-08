@@ -44,7 +44,18 @@ typedef enum {
     HA_MSG_POWER_STATE = 5, /* C3 -> S3: seq=auto light-sleep 0/1, value=MIN_MODEM(1) */
     HA_MSG_HELLO_ACK = 6,   /* S3 -> C3 (2026-12-02): session=S3 session, seq=0,
                                value=the C3 session of the HELLO it answers */
+    /* Receiver button commands (2026-12-08). session=receiver boot session (as
+     * in HELLO), seq=command counter >= 1 (one counter for all commands, kept
+     * across retransmissions), value as below. The S3 executes a (session, seq)
+     * once and answers every copy with CMD_ACK. */
+    HA_MSG_DISMISS = 7,     /* C3 -> S3: value=event_id the user dismissed (stop its light) */
+    HA_MSG_REBOOT_REQ = 8,  /* C3 -> S3: value=HA_REBOOT_MAGIC (long button press) */
+    HA_MSG_CMD_ACK = 9,     /* S3 -> C3: session/seq of the command, value=its type (7 or 8) */
 } ha_msg_type_t;
+
+/* REBOOT_REQ value: a fixed word, so a corrupted or misrouted frame of
+ * another type cannot restart the S3. ASCII "RBOT". */
+#define HA_REBOOT_MAGIC 0x52424F54u
 
 /* v2 message types (byte 3). Kept in a separate number range from v1. */
 #define HA_MSG_V2_TIME_SYNC 0x10u
@@ -111,6 +122,26 @@ bool ha_v1_hello_fields_valid(const ha_v1_frame_t *f);  /* seq==0 && value==0 */
 bool ha_v1_event_fields_valid(const ha_v1_frame_t *f);  /* seq!=0 (id checked separately) */
 /* HELLO_ACK answering this receiver boot: seq==0 && value==rx_session. */
 bool ha_v1_hello_ack_fields_valid(const ha_v1_frame_t *f, uint32_t rx_session);
+/* DISMISS (seq!=0, value = product event id) or REBOOT_REQ (seq!=0, value =
+ * HA_REBOOT_MAGIC). Whether it comes from the registered receiver is checked
+ * by the S3 (ha_tx_from_peer). */
+bool ha_v1_command_fields_valid(const ha_v1_frame_t *f);
+/* CMD_ACK answering a command of this receiver boot: seq!=0, value 7 or 8. */
+bool ha_v1_cmd_ack_fields_valid(const ha_v1_frame_t *f, uint32_t rx_session);
+
+/* S3 side duplicate filter for receiver commands: the receiver retransmits a
+ * command with the same (session, seq) until it gets a CMD_ACK. */
+typedef struct {
+    bool valid;
+    uint32_t session;
+    uint32_t seq; /* highest executed command seq of `session` */
+} ha_cmd_seen_t;
+
+void ha_cmd_seen_init(ha_cmd_seen_t *s);
+/* True if (session, seq) is new: record it, the caller executes the command.
+ * False for a copy (or an older command) of the same session: only re-ACK.
+ * A different session (receiver rebooted) starts over. */
+bool ha_cmd_seen_accept(ha_cmd_seen_t *s, uint32_t session, uint32_t seq);
 
 void ha_put_u16(uint8_t *p, uint16_t v);
 void ha_put_u32(uint8_t *p, uint32_t v);

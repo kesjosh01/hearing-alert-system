@@ -78,6 +78,7 @@ ha_publish_events(ids, 2, results, tokens);   // 순서와 무관하게 FIRE →
 | 취소 | `ha_cancel_event(token)`. 이미 송신한 이벤트는 C3가 접수했을 수 있습니다 |
 | 수신부 연결 상태 | `ha_sender_set_link_callback()`(2026-12-02). 등록·접속·stale 아님을 만족하면 `true`이고, 바뀔 때마다 송신 작업에서 호출합니다. 로그는 `LINK UP`/`LINK DOWN`입니다. 이 제품 프로젝트에는 LED가 없고, GPIO10의 WS2811 LED 3개 표시는 [`s3_hardware_control`](s3_hardware_control/README.md)에 있습니다 |
 | S3 자체 조명 | `ha_sender_set_local_alert_hook()`. 유효한 ID면 큐 접수 결과와 관계없이 호출자 문맥에서 즉시 호출되고, C3 ACK를 기다리지 않습니다. 이 저장소에는 LED 드라이버가 없습니다 |
+| 수신부 버튼 명령 (2026-12-08) | `ha_sender_set_dismiss_callback()`: C6 버튼이 알림을 끄면 그 이벤트 ID로 한 번 호출됩니다(재전송은 걸러짐). LED가 없는 이 프로젝트는 로그만 남깁니다. C6 버튼 3초 누름의 REBOOT_REQ는 `ha_sender`가 직접 처리해 재시작합니다(`HA_TX_REMOTE_REBOOT`, 기본 켜짐). 등록된 수신부의 명령만 받습니다. 형식은 [통신 규격](../../docs/communication/README.md)에 있습니다 |
 | ACK의 의미 | 수신부(2026-11-17부터 XIAO ESP32-C6)가 그 알림 화면을 LCD로 보냈다는 뜻입니다([수신부 ACK 계약](../receiver_c6/README.md#ack-계약--화면에-뜬-뒤-ack-2026-11-17)). 사용자가 알아챘다는 뜻은 아닙니다. 화면에 못 띄우면 ACK가 오지 않아 재전송이 이어지고, TTL이 지나면 `EXPIRED`가 됩니다 |
 
 ## PC에서 판정 정책 시험

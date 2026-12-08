@@ -1,5 +1,7 @@
 #include "ha_proto.h"
 
+#include "ha_events.h"
+
 /* Explicit network byte order; never memcpy a native struct onto the wire. */
 void ha_put_u16(uint8_t *p, uint16_t v) {
     p[0] = (uint8_t)(v >> 8);
@@ -52,7 +54,7 @@ size_t ha_v1_encode(const ha_v1_frame_t *f, uint8_t out[HA_V1_LEN]) {
 }
 
 static bool v1_type_known(uint8_t t) {
-    return t >= HA_MSG_HELLO && t <= HA_MSG_HELLO_ACK;
+    return t >= HA_MSG_HELLO && t <= HA_MSG_CMD_ACK;
 }
 
 ha_decode_result_t ha_v1_decode(const uint8_t *buf, size_t len, ha_v1_frame_t *out) {
@@ -112,6 +114,32 @@ bool ha_v1_hello_ack_fields_valid(const ha_v1_frame_t *f, uint32_t rx_session) {
 
 bool ha_v1_event_fields_valid(const ha_v1_frame_t *f) {
     return f->type == HA_MSG_EVENT && f->seq != 0;
+}
+
+bool ha_v1_command_fields_valid(const ha_v1_frame_t *f) {
+    if (f->seq == 0) return false;
+    if (f->type == HA_MSG_DISMISS) return ha_event_allowed(f->value, false);
+    if (f->type == HA_MSG_REBOOT_REQ) return f->value == HA_REBOOT_MAGIC;
+    return false;
+}
+
+bool ha_v1_cmd_ack_fields_valid(const ha_v1_frame_t *f, uint32_t rx_session) {
+    return f->type == HA_MSG_CMD_ACK && f->session == rx_session && f->seq != 0 &&
+           (f->value == HA_MSG_DISMISS || f->value == HA_MSG_REBOOT_REQ);
+}
+
+void ha_cmd_seen_init(ha_cmd_seen_t *s) {
+    s->valid = false;
+    s->session = 0;
+    s->seq = 0;
+}
+
+bool ha_cmd_seen_accept(ha_cmd_seen_t *s, uint32_t session, uint32_t seq) {
+    if (s->valid && s->session == session && seq <= s->seq) return false;
+    s->valid = true;
+    s->session = session;
+    s->seq = seq;
+    return true;
 }
 
 const char *ha_decode_result_name(ha_decode_result_t r) {

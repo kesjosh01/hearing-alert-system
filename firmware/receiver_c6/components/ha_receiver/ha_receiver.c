@@ -92,6 +92,17 @@ static volatile bool s_link_up;
 static esp_timer_handle_t s_rejoin_timer;
 static uint32_t s_wifi_fails; /* consecutive drops without an IP (event loop task) */
 
+/* Button commands to the S3 (2026-12-08). */
+typedef struct {
+    uint8_t type;   /* HA_MSG_DISMISS / HA_MSG_REBOOT_REQ */
+    uint32_t value; /* event id / HA_REBOOT_MAGIC */
+} rx_cmd_t;
+static QueueHandle_t s_cmd_q;
+static TaskHandle_t s_cmd_task;
+static volatile uint32_t s_cmd_acked_seq; /* rx task -> command task */
+static ha_receiver_cmd_cb_t s_cmd_cb;
+static void *s_cmd_ctx;
+
 /* Consecutive link restarts, kept across esp_restart(). */
 #define LINK_RTC_MAGIC 0x484C4E4Bu /* "HLNK" */
 static RTC_NOINIT_ATTR uint32_t s_rtc_link_magic;
@@ -164,6 +175,72 @@ bool ha_receiver_link_up(void) { return s_link_up; }
 void ha_receiver_set_reboot_guard(ha_receiver_reboot_guard_t guard, void *ctx) {
     s_reboot_ctx = ctx;
     s_reboot_guard = guard;
+}
+
+static esp_err_t queue_command(uint8_t type, uint32_t value) {
+    if (!s_cmd_q) return ESP_ERR_INVALID_STATE;
+    if (!s_link_up) {
+        ESP_LOGW(TAG, "%s not sent: S3 not linked", type == HA_MSG_DISMISS ? "DISMISS" : "REBOOT_REQ");
+        return ESP_ERR_INVALID_STATE;
+    }
+    rx_cmd_t c = {type, value};
+    // A restart request goes ahead of queued dismisses: the S3 may be the
+    // reason they are not answered.
+    BaseType_t ok = type == HA_MSG_REBOOT_REQ ? xQueueSendToFront(s_cmd_q, &c, 0)
+                                              : xQueueSend(s_cmd_q, &c, 0);
+    if (ok != pdTRUE) {
+        ESP_LOGW(TAG, "command queue full: type=%u dropped", type);
+        return ESP_ERR_NO_MEM;
+    }
+    return ESP_OK;
+}
+
+esp_err_t ha_receiver_send_dismiss(uint32_t event_id) {
+    if (event_id != HA_EVENT_FIRE_ALARM && event_id != HA_EVENT_DOORBELL) return ESP_ERR_INVALID_ARG;
+    return queue_command(HA_MSG_DISMISS, event_id);
+}
+
+esp_err_t ha_receiver_request_s3_reboot(void) {
+    return queue_command(HA_MSG_REBOOT_REQ, HA_REBOOT_MAGIC);
+}
+
+void ha_receiver_set_command_callback(ha_receiver_cmd_cb_t cb, void *ctx) {
+    s_cmd_ctx = ctx;
+    s_cmd_cb = cb;
+}
+
+/* One command at a time, in order: send, wait for CMD_ACK, retry same seq. */
+static void cmd_task(void *arg) {
+    (void)arg;
+    uint32_t seq = 0;
+    for (;;) {
+        rx_cmd_t c;
+        if (xQueueReceive(s_cmd_q, &c, portMAX_DELAY) != pdTRUE) continue;
+        const char *name = c.type == HA_MSG_DISMISS ? "DISMISS" : "REBOOT_REQ";
+        if (++seq == 0) seq = 1;
+        bool acked = false;
+        for (int attempt = 1; attempt <= CONFIG_HA_RX_CMD_ATTEMPTS && !acked; ++attempt) {
+            if (!(xEventGroupGetBits(s_bits) & GOT_IP_BIT)) break; // Wi-Fi gone: give up
+            ulTaskNotifyTake(pdTRUE, 0); // drop a stale wake-up
+            send_v1(c.type, s_rx_session, seq, c.value);
+            ESP_LOGI(TAG, "%s seq=%" PRIu32 " value=0x%08" PRIx32 " attempt=%d", name, seq, c.value,
+                     attempt);
+            int64_t until = now_ms() + HA_TX_ACK_WAIT_MS;
+            for (;;) {
+                if (s_cmd_acked_seq == seq) {
+                    acked = true;
+                    break;
+                }
+                int64_t left = until - now_ms();
+                if (left <= 0) break;
+                ulTaskNotifyTake(pdTRUE, pdMS_TO_TICKS(left) + 1);
+            }
+        }
+        if (acked) ESP_LOGI(TAG, "%s seq=%" PRIu32 " confirmed by the S3 (CMD_ACK)", name, seq);
+        else ESP_LOGW(TAG, "%s seq=%" PRIu32 ": no CMD_ACK from the S3", name, seq);
+        ha_receiver_cmd_cb_t cb = s_cmd_cb;
+        if (cb) cb(c.type, c.value, acked, s_cmd_ctx);
+    }
 }
 
 /* Any valid frame from the S3 proves its application is alive. */
@@ -341,6 +418,12 @@ static void rx_task(void *arg) {
         } else if (f.type == HA_MSG_HELLO_ACK) {
             if (ha_v1_hello_ack_fields_valid(&f, s_rx_session)) link_heard();
             else ESP_LOGD(TAG, "HELLO_ACK for another receiver boot ignored");
+        } else if (f.type == HA_MSG_CMD_ACK) {
+            if (ha_v1_cmd_ack_fields_valid(&f, s_rx_session)) {
+                link_heard();
+                s_cmd_acked_seq = f.seq;
+                if (s_cmd_task) xTaskNotifyGive(s_cmd_task);
+            }
         }
         // HELLO/ACK/PM/POWER are receiver->S3 only: wrong direction, ignored.
     }
@@ -620,8 +703,11 @@ esp_err_t ha_receiver_start(void) {
         close(s_fd);
         return ESP_FAIL;
     }
+    s_cmd_q = xQueueCreate(4, sizeof(rx_cmd_t));
+    if (!s_cmd_q) return ESP_ERR_NO_MEM;
     if (xTaskCreate(rx_task, "ha_rx", 4096, NULL, 6, NULL) != pdPASS ||
-        xTaskCreate(housekeeping_task, "ha_hk", 3072, NULL, 4, NULL) != pdPASS)
+        xTaskCreate(housekeeping_task, "ha_hk", 3072, NULL, 4, NULL) != pdPASS ||
+        xTaskCreate(cmd_task, "ha_cmd", 3072, NULL, 5, &s_cmd_task) != pdPASS)
         return ESP_ERR_NO_MEM;
     ESP_LOGI(TAG, "receiver started session=%" PRIu32 " alert_queue=%d ack=%s", s_rx_session,
              HA_RX_ALERT_QUEUE_LEN,

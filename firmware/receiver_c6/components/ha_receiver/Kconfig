@@ -129,4 +129,14 @@ menu "Hearing Alert C6 receiver (XIAO ESP32-C6)"
             alert right after logging it (no screen). Do not enable together
             with the real UI (ha_ui).
 
+    config HA_RX_CMD_ATTEMPTS
+        int "Button commands to the S3: attempts per command"
+        range 1 10
+        default 4
+        help
+            2026-12-08. DISMISS (button stops an alert -> S3 light) and
+            REBOOT_REQ (3 s press -> S3 restart) are resent with the same seq
+            until the S3 answers CMD_ACK, waiting 700 ms per attempt (one
+            missed DTIM wake of this receiver plus processing; not measured).
+
 endmenu

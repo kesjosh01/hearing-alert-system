@@ -48,6 +48,7 @@ struct Decisions {
 
         bool fire_now = present[0];
         bool queue_doorbell;
+        bool led_doorbell; // doorbell light report for this window
         const ha_episode_t bell_before = bell;
         if constexpr (HA_DOORBELL_MAX_EVENT_MS > 0) {
             const auto timed = ha_alert_timing_update(&timing, now, HA_DOORBELL_MAX_EVENT_MS,
@@ -58,12 +59,10 @@ struct Decisions {
                 &doorbell_delivery, &bell, timed.doorbell_confirmed, now,
                 CONFIG_HA_POL_DOORBELL_REARM_MS, HA_TTL_DOORBELL_MS);
             queue_doorbell = doorbell_delivery.pending;
-            if (fire_now) ha_led_report(HA_LED_FIRE);
-            else if (notify) ha_led_report(HA_LED_DOORBELL);
+            led_doorbell = notify;
         } else {
             queue_doorbell = ha_episode_update(&bell, present[1], now, CONFIG_HA_POL_DOORBELL_REARM_MS, 0, 1);
-            if (fire_now) ha_led_report(HA_LED_FIRE);
-            else if (present[1]) ha_led_report(HA_LED_DOORBELL);
+            led_doorbell = present[1];
         }
         uint32_t ids[2];
         ha_episode_t *episodes[2];
@@ -86,6 +85,9 @@ struct Decisions {
             for (size_t i = 0; i < n; ++i) {
                 const bool delayed_bell = HA_DOORBELL_MAX_EVENT_MS > 0 && ids[i] == HA_EVENT_DOORBELL;
                 if (results[i] == HA_PUBLISH_OK || results[i] == HA_PUBLISH_OK_EVICTED_OLDEST) {
+                    // A new alert goes to the wearable: the light shows it too,
+                    // even if the previous one was dismissed there.
+                    ha_led_rearm(ids[i] == HA_EVENT_FIRE_ALARM ? HA_LED_FIRE : HA_LED_DOORBELL);
                     if (delayed_bell) doorbell_delivery.pending = false;
                     ESP_LOGI(TAG, "detected %s at %lld ms -> %s", ha_event_name(ids[i]),
                              (long long)now, ha_publish_result_name(results[i]));
@@ -98,6 +100,14 @@ struct Decisions {
                 }
             }
         }
+        // Light reports after publishing, so a new alert re-arms first. Both
+        // are reported, fire first: the LED engine ignores a doorbell while a
+        // fire is shown (2026-12-08, like the wearable's screen) but shows it
+        // when the fire was dismissed there. An alert dismissed on the wearable
+        // stays dark until a new alert of that kind is published or the sound
+        // stops. Each report extends the alert; it ends after its hold time.
+        if (fire_now) ha_led_report(HA_LED_FIRE);
+        if (led_doorbell) ha_led_report(HA_LED_DOORBELL);
     }
 };
 

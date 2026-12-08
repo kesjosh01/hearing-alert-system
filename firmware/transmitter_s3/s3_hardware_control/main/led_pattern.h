@@ -19,6 +19,22 @@
  * link status, is shown again. A state always starts at its first (bright)
  * phase when it becomes visible.
  *
+ * Doorbell during a fire (2026-12-08): ignored, as on the wearable's screen.
+ * A fire cuts a doorbell that is showing, and a doorbell detected while a fire
+ * is shown does not light up, not even after the fire ends. Both are treated
+ * like a dismissed doorbell (muted, see below), so a NEW doorbell alert or a
+ * pause of the doorbell's hold time shows it again. A fire that the user
+ * dismissed does not hide doorbells.
+ *
+ * Dismiss (2026-12-08): the wearable's button stops an alert on its screen
+ * and tells the S3. ha_led_engine_dismiss() turns that alert off at once and
+ * mutes it: further detections of the same, still ongoing sound do not light
+ * it again. The mute ends when
+ *   - the sound has not been detected for the alert's hold_ms (the alert
+ *     would have ended anyway; the next detection is a new alert), or
+ *   - ha_led_engine_rearm() is called because a NEW alert of that kind was
+ *     sent to the wearable (re-alert / new episode), which shows it again.
+ *
  * Output is plain 8-bit R, G, B so any LED driver can take it.
  */
 #pragma once
@@ -70,6 +86,7 @@ typedef struct {
     ha_led_cfg_t cfg;
     bool linked;
     bool active[HA_LED_STATE_COUNT];
+    bool muted[HA_LED_STATE_COUNT]; /* dismissed by the user, sound still going on */
     int64_t last_seen_ms[HA_LED_STATE_COUNT];
     ha_led_state_t shown;
     int64_t shown_since_ms; /* pattern phase starts here */
@@ -86,6 +103,13 @@ void ha_led_engine_set_linked(ha_led_engine_t *e, bool linked, int64_t now_ms);
 
 /* Clear every alert at once. */
 void ha_led_engine_clear(ha_led_engine_t *e);
+
+/* User dismissed this alert (DOORBELL or FIRE) on the wearable: off now and
+ * muted while the same sound goes on (see above). Others are ignored. */
+void ha_led_engine_dismiss(ha_led_engine_t *e, ha_led_state_t s, int64_t now_ms);
+
+/* A new alert of this kind was published: lift a dismiss mute. */
+void ha_led_engine_rearm(ha_led_engine_t *e, ha_led_state_t s);
 
 /* State shown at now_ms (expires stale alerts, restarts the phase on change). */
 ha_led_state_t ha_led_engine_state(ha_led_engine_t *e, int64_t now_ms);

@@ -62,6 +62,16 @@ menu "Hearing Alert S3 sender"
         depends on HA_TIME_SYNC_TX
         default 600
 
+    config HA_TX_REMOTE_REBOOT
+        bool "Restart the S3 when the receiver asks (long button press)"
+        default y
+        help
+            2026-12-08. Holding the receiver's button for 3 s sends REBOOT_REQ.
+            The S3 answers CMD_ACK and restarts (queued events are lost, as
+            with any S3 reboot). Only a request from the registered receiver
+            (same address, port and receiver session as its HELLO) is obeyed.
+            Off: the request is logged and answered but ignored.
+
     config HA_DIAG_INJECT_EVENTS
         bool "DIAGNOSTIC: inject synthetic FIRE/DOORBELL events periodically"
         default n

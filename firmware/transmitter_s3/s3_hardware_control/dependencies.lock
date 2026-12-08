@@ -26,9 +26,9 @@ dependencies:
   idf:
     source:
       type: idf
-    version: 6.1.0
+    version: 5.5.5
 direct_dependencies:
 - espressif/esp-tflite-micro
 manifest_hash: 4ff04ad323577a3d11281482bd23d2c8d86e6c299ff5495f89e2297f09100443
 target: esp32s3
-version: 3.0.0
+version: 2.0.0

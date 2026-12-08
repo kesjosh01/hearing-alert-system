@@ -178,3 +178,17 @@ void ha_led_set_link(bool linked) {
     ha_led_engine_set_linked(&s_engine, linked, now_ms());
     xSemaphoreGive(s_mx);
 }
+
+void ha_led_dismiss(ha_led_state_t state) {
+    if (!s_mx) return;
+    xSemaphoreTake(s_mx, portMAX_DELAY);
+    ha_led_engine_dismiss(&s_engine, state, now_ms());
+    xSemaphoreGive(s_mx);
+}
+
+void ha_led_rearm(ha_led_state_t state) {
+    if (!s_mx) return;
+    xSemaphoreTake(s_mx, portMAX_DELAY);
+    ha_led_engine_rearm(&s_engine, state);
+    xSemaphoreGive(s_mx);
+}

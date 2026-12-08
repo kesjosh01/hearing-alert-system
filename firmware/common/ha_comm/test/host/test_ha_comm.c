@@ -124,7 +124,7 @@ static void test_hello_ack_codec(void) {
     CHECK(!ha_v1_hello_ack_fields_valid(&d, 0x0ABCDEF0u));
     ha_v1_frame_t e = {HA_MSG_EVENT, 1, 0, 0x0ABCDEF0u};
     CHECK(!ha_v1_hello_ack_fields_valid(&e, 0x0ABCDEF0u));
-    want[3] = 7; // next unassigned type is still rejected
+    want[3] = 10; // next unassigned type (after the 2026-12-08 commands) is rejected
     CHECK_EQ(ha_v1_decode(want, 16, &d), HA_DEC_ERR_TYPE);
 }
 
@@ -876,8 +876,101 @@ static void test_rx_pending_ack_on_display(void) {
     CHECK(!ha_rx_pending_oldest(&p, 0, &since));
 }
 
+/* Receiver button commands (2026-12-08): DISMISS, REBOOT_REQ, CMD_ACK. */
+static void test_command_codec_and_dedup(void) {
+    // DISMISS fire: receiver session 0x0ABCDEF0, command seq 1.
+    uint8_t want[32], b[HA_V1_LEN];
+    ha_v1_frame_t f = {HA_MSG_DISMISS, 0x0ABCDEF0u, 1, HA_EVENT_FIRE_ALARM};
+    ha_v1_encode(&f, b);
+    CHECK_EQ(hex_to_bytes("48 41 01 07 0A BC DE F0 00 00 00 01 00 00 01 00", want), HA_V1_LEN);
+    CHECK(memcmp(b, want, HA_V1_LEN) == 0);
+    ha_v1_frame_t d;
+    CHECK_EQ(ha_v1_decode(b, HA_V1_LEN, &d), HA_DEC_OK);
+    CHECK_EQ(d.type, HA_MSG_DISMISS);
+    CHECK(ha_v1_command_fields_valid(&d));
+    d.value = HA_EVENT_DOORBELL;
+    CHECK(ha_v1_command_fields_valid(&d));
+    d.value = HA_EVENT_TEST; // not a product alert: nothing to dismiss
+    CHECK(!ha_v1_command_fields_valid(&d));
+    d.value = 0x102;
+    CHECK(!ha_v1_command_fields_valid(&d));
+    d.value = HA_EVENT_FIRE_ALARM;
+    d.seq = 0;
+    CHECK(!ha_v1_command_fields_valid(&d));
+
+    // REBOOT_REQ needs the magic word ("RBOT").
+    ha_v1_frame_t r = {HA_MSG_REBOOT_REQ, 0x0ABCDEF0u, 2, HA_REBOOT_MAGIC};
+    ha_v1_encode(&r, b);
+    CHECK_EQ(hex_to_bytes("48 41 01 08 0A BC DE F0 00 00 00 02 52 42 4F 54", want), HA_V1_LEN);
+    CHECK(memcmp(b, want, HA_V1_LEN) == 0);
+    CHECK_EQ(ha_v1_decode(b, HA_V1_LEN, &d), HA_DEC_OK);
+    CHECK(ha_v1_command_fields_valid(&d));
+    d.value = HA_EVENT_FIRE_ALARM;
+    CHECK(!ha_v1_command_fields_valid(&d));
+    d.value = HA_REBOOT_MAGIC;
+    d.seq = 0;
+    CHECK(!ha_v1_command_fields_valid(&d));
+    // Other types are not commands.
+    ha_v1_frame_t ev = {HA_MSG_EVENT, 1, 1, HA_REBOOT_MAGIC};
+    CHECK(!ha_v1_command_fields_valid(&ev));
+    ha_v1_frame_t ack = {HA_MSG_ACK, 1, 1, HA_EVENT_FIRE_ALARM};
+    CHECK(!ha_v1_command_fields_valid(&ack));
+
+    // CMD_ACK: S3 -> receiver, echoes session/seq, value = command type.
+    ha_v1_frame_t c = {HA_MSG_CMD_ACK, 0x0ABCDEF0u, 2, HA_MSG_REBOOT_REQ};
+    ha_v1_encode(&c, b);
+    CHECK_EQ(hex_to_bytes("48 41 01 09 0A BC DE F0 00 00 00 02 00 00 00 08", want), HA_V1_LEN);
+    CHECK(memcmp(b, want, HA_V1_LEN) == 0);
+    CHECK_EQ(ha_v1_decode(b, HA_V1_LEN, &d), HA_DEC_OK);
+    CHECK(ha_v1_cmd_ack_fields_valid(&d, 0x0ABCDEF0u));
+    CHECK(!ha_v1_cmd_ack_fields_valid(&d, 0x0ABCDEF1u)); // another receiver boot
+    d.value = HA_MSG_DISMISS;
+    CHECK(ha_v1_cmd_ack_fields_valid(&d, 0x0ABCDEF0u));
+    d.value = HA_MSG_HELLO;
+    CHECK(!ha_v1_cmd_ack_fields_valid(&d, 0x0ABCDEF0u));
+    d.value = HA_MSG_DISMISS;
+    d.seq = 0;
+    CHECK(!ha_v1_cmd_ack_fields_valid(&d, 0x0ABCDEF0u));
+    // Type 10 is still unknown.
+    b[3] = 10;
+    CHECK_EQ(ha_v1_decode(b, HA_V1_LEN, &d), HA_DEC_ERR_TYPE);
+
+    // Duplicate filter: retransmissions execute once, a new session restarts.
+    ha_cmd_seen_t seen;
+    ha_cmd_seen_init(&seen);
+    CHECK(ha_cmd_seen_accept(&seen, 7, 1));
+    CHECK(!ha_cmd_seen_accept(&seen, 7, 1)); // retransmission
+    CHECK(ha_cmd_seen_accept(&seen, 7, 2));
+    CHECK(!ha_cmd_seen_accept(&seen, 7, 1)); // late copy of an older command
+    CHECK(ha_cmd_seen_accept(&seen, 7, 5));  // a lost command in between is fine
+    CHECK(ha_cmd_seen_accept(&seen, 8, 1));  // receiver rebooted
+    CHECK(!ha_cmd_seen_accept(&seen, 8, 1));
+    CHECK(ha_cmd_seen_accept(&seen, 7, 1));  // old session again counts as new
+}
+
+/* A command from the registered receiver is told apart from strangers. */
+static void test_command_needs_registered_peer(void) {
+    ha_tx_t tx;
+    ha_tx_config_t cfg;
+    ha_tx_default_config(&cfg);
+    cfg.peer_port = 4210;
+    ha_tx_init(&tx, &cfg, 0x1111u);
+    ha_v1_frame_t r = {HA_MSG_REBOOT_REQ, 0x0ABCDEF0u, 1, HA_REBOOT_MAGIC};
+    CHECK(!ha_tx_from_peer(&tx, &r, 0x0A000002u, 4210)); // nobody registered yet
+    ha_v1_frame_t h = {HA_MSG_HELLO, 0x0ABCDEF0u, 0, 0};
+    ha_tx_on_station_joined(&tx, 0);
+    CHECK(ha_tx_on_hello(&tx, &h, 0x0A000002u, 4210, 0) != HA_HELLO_INVALID);
+    CHECK(ha_tx_from_peer(&tx, &r, 0x0A000002u, 4210));
+    CHECK(!ha_tx_from_peer(&tx, &r, 0x0A000003u, 4210)); // other address
+    CHECK(!ha_tx_from_peer(&tx, &r, 0x0A000002u, 4211)); // other port
+    r.session = 0x0ABCDEF1u;
+    CHECK(!ha_tx_from_peer(&tx, &r, 0x0A000002u, 4210)); // other receiver boot
+}
+
 int main(void) {
     test_doc_vectors();
+    test_command_codec_and_dedup();
+    test_command_needs_registered_peer();
     test_error_vectors();
     test_time_sync_codec();
     test_hello_ack_codec();

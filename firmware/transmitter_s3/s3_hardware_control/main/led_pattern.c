@@ -13,10 +13,46 @@ void ha_led_engine_init(ha_led_engine_t *e, const ha_led_cfg_t *cfg, int64_t now
     e->shown_since_ms = now_ms;
 }
 
+/* A dismissed sound that stayed away for its hold time is over. */
+static void expire_mute(ha_led_engine_t *e, int s, int64_t now_ms) {
+    if (e->muted[s] && now_ms - e->last_seen_ms[s] >= (int64_t)e->cfg.style[s].hold_ms)
+        e->muted[s] = false;
+}
+
+/* Fire shown (active and within its hold time) right now? */
+static bool fire_on(const ha_led_engine_t *e, int64_t now_ms) {
+    return e->active[HA_LED_FIRE] &&
+           now_ms - e->last_seen_ms[HA_LED_FIRE] < (int64_t)e->cfg.style[HA_LED_FIRE].hold_ms;
+}
+
+/* Doorbell swallowed by a fire: off and muted like a dismissed one. */
+static void doorbell_hidden(ha_led_engine_t *e) {
+    e->active[HA_LED_DOORBELL] = false;
+    e->muted[HA_LED_DOORBELL] = true;
+}
+
 void ha_led_engine_detect(ha_led_engine_t *e, ha_led_state_t s, int64_t now_ms) {
     if (s < HA_LED_FIRST_ALERT || s >= HA_LED_STATE_COUNT) return;
-    e->active[s] = true;
-    e->last_seen_ms[s] = now_ms;
+    expire_mute(e, s, now_ms);
+    if (!e->muted[s]) e->active[s] = true;
+    e->last_seen_ms[s] = now_ms; // a muted sound that goes on keeps the mute
+    if (s == HA_LED_FIRE && e->active[HA_LED_FIRE] && e->active[HA_LED_DOORBELL])
+        doorbell_hidden(e); // the fire cuts a doorbell that is showing
+    if (s == HA_LED_DOORBELL && fire_on(e, now_ms)) doorbell_hidden(e);
+}
+
+void ha_led_engine_dismiss(ha_led_engine_t *e, ha_led_state_t s, int64_t now_ms) {
+    if (s != HA_LED_DOORBELL && s != HA_LED_FIRE) return;
+    // Mute even if the alert already ended on the LED: the wearable may still
+    // show it, and the sound may still be detected.
+    if (!e->active[s] && !e->muted[s]) e->last_seen_ms[s] = now_ms;
+    e->active[s] = false;
+    e->muted[s] = true;
+}
+
+void ha_led_engine_rearm(ha_led_engine_t *e, ha_led_state_t s) {
+    if (s < HA_LED_FIRST_ALERT || s >= HA_LED_STATE_COUNT) return;
+    e->muted[s] = false;
 }
 
 void ha_led_engine_set_linked(ha_led_engine_t *e, bool linked, int64_t now_ms) {
@@ -26,13 +62,14 @@ void ha_led_engine_set_linked(ha_led_engine_t *e, bool linked, int64_t now_ms) {
 }
 
 void ha_led_engine_clear(ha_led_engine_t *e) {
-    for (int s = 0; s < HA_LED_STATE_COUNT; ++s) e->active[s] = false;
+    for (int s = 0; s < HA_LED_STATE_COUNT; ++s) e->active[s] = e->muted[s] = false;
 }
 
 ha_led_state_t ha_led_engine_state(ha_led_engine_t *e, int64_t now_ms) {
     ha_led_state_t want = e->linked ? HA_LED_IDLE : HA_LED_IDLE_UNLINKED;
     bool found = false;
     for (int s = HA_LED_STATE_COUNT - 1; s >= HA_LED_FIRST_ALERT; --s) {
+        expire_mute(e, s, now_ms);
         if (!e->active[s]) continue;
         if (now_ms - e->last_seen_ms[s] >= (int64_t)e->cfg.style[s].hold_ms) {
             e->active[s] = false; // alert over

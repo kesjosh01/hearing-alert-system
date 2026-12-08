@@ -89,6 +89,25 @@ bool ha_receiver_link_up(void);
 typedef bool (*ha_receiver_reboot_guard_t)(void *ctx);
 void ha_receiver_set_reboot_guard(ha_receiver_reboot_guard_t guard, void *ctx);
 
+/* ---- Button commands to the S3 (2026-12-08) ----
+ * Both only queue the command and return at once. A command task sends it
+ * with the receiver session and a new seq, waits HA_TX_ACK_WAIT_MS for the
+ * S3's CMD_ACK and retries (HA_RX_CMD_ATTEMPTS in total, same seq). */
+
+/* The user stopped this alert (FIRE_ALARM or DOORBELL) with the button: the S3
+ * stops its own light pattern for it. ESP_ERR_INVALID_STATE when the S3 is not
+ * linked (nothing is sent), ESP_ERR_NO_MEM when the command queue is full. */
+esp_err_t ha_receiver_send_dismiss(uint32_t event_id);
+
+/* Ask the S3 to restart (long button press). Same errors as above. */
+esp_err_t ha_receiver_request_s3_reboot(void);
+
+/* Outcome of every queued command: acked = the S3 answered CMD_ACK.
+ * type is HA_MSG_DISMISS or HA_MSG_REBOOT_REQ. Called from the command task;
+ * must not block (post to the UI queue). */
+typedef void (*ha_receiver_cmd_cb_t)(uint8_t type, uint32_t value, bool acked, void *ctx);
+void ha_receiver_set_command_callback(ha_receiver_cmd_cb_t cb, void *ctx);
+
 #ifdef __cplusplus
 }
 #endif
