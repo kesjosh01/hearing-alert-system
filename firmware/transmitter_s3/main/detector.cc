@@ -40,7 +40,8 @@ struct Decisions {
 
     void update(const uint8_t scores[3], int64_t now) {
         bool present[2];
-        ha_presence_update(&presence, scores, cuts, required_hits, HA_FIRE_REQUIRES_ARGMAX, present);
+        ha_presence_update(&presence, scores, cuts, required_hits, HA_FIRE_WINDOW_TICKS,
+                           HA_FIRE_REQUIRES_ARGMAX, present);
 
         bool fire_now = present[0];
         bool queue_doorbell;

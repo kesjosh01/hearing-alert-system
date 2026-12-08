@@ -60,6 +60,14 @@ function(ha_select_s3_model native_model_dir)
             message(FATAL_ERROR "required_hits must specify 1 to 3 windows per class")
         endif()
     endif()
+    set(fire_window_ticks 3)
+    string(JSON window_type ERROR_VARIABLE missing_window TYPE "${model_contract}" fire_window_ticks)
+    if(NOT missing_window)
+        string(JSON fire_window_ticks GET "${model_contract}" fire_window_ticks)
+        if(NOT window_type STREQUAL "NUMBER" OR NOT fire_window_ticks MATCHES "^[1-3]$" OR fire_window_ticks LESS fire_hits)
+            message(FATAL_ERROR "fire_window_ticks must be 1 to 3 and cover the required fire hits")
+        endif()
+    endif()
     set(fire_requires_argmax ON)
     string(JSON rank_type ERROR_VARIABLE missing_rank TYPE "${model_contract}" fire_requires_argmax)
     if(NOT missing_rank)
@@ -77,7 +85,8 @@ function(ha_select_s3_model native_model_dir)
     target_compile_definitions(${COMPONENT_LIB} PRIVATE HA_MODEL_NAME="${HA_S3_MODEL}"
                                HA_FIRE_CUT=${fire_cut} HA_BELL_CUT=${bell_cut}
                                HA_FIRE_REQUIRED_HITS=${fire_hits} HA_BELL_REQUIRED_HITS=${bell_hits}
+                               HA_FIRE_WINDOW_TICKS=${fire_window_ticks}
                                HA_FIRE_REQUIRES_ARGMAX=$<BOOL:${fire_requires_argmax}>
                                HA_DOORBELL_MAX_EVENT_MS=${doorbell_limit_ms})
-    message(STATUS "S3 sound detector: ${HA_S3_MODEL} (fire=${fire_cut}, doorbell=${bell_cut}, required windows=${fire_hits}/${bell_hits}, fire must rank first=${fire_requires_argmax}, doorbell event limit=${doorbell_limit_ms} ms)")
+    message(STATUS "S3 sound detector: ${HA_S3_MODEL} (fire=${fire_cut}, doorbell=${bell_cut}, fire hits=${fire_hits}/${fire_window_ticks}, doorbell hits=${bell_hits}/3, fire must rank first=${fire_requires_argmax}, doorbell event limit=${doorbell_limit_ms} ms)")
 endfunction()
