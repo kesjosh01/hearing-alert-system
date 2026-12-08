@@ -27,6 +27,11 @@ esp_err_t ha_led_init(void);
 void ha_led_report(ha_led_state_t state);
 /* Receiver link state from ha_sender_set_link_callback(). */
 void ha_led_set_link(bool linked);
+/* The wearable's button dismissed this alert (DOORBELL or FIRE): light off
+ * now and kept off while the same sound goes on (2026-12-08, led_pattern.h). */
+void ha_led_dismiss(ha_led_state_t state);
+/* A new alert of this kind was published to the wearable: show it again. */
+void ha_led_rearm(ha_led_state_t state);
 
 #ifdef __cplusplus
 }

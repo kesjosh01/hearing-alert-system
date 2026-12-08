@@ -78,6 +78,10 @@ ha_ui_cmd_t ha_presenter_on_tick(ha_presenter_t *p, int64_t now_ms);
 /* Next time on_tick() must run (INT64_MAX = none). */
 int64_t ha_presenter_deadline(const ha_presenter_t *p);
 ha_screen_t ha_presenter_screen(const ha_presenter_t *p);
+/* Event ids of the alert(s) on screen now (fire first, then a doorbell shown
+ * as badge or screen). Returns how many (0..2). Call before on_button() to
+ * know what the button dismisses. */
+int ha_presenter_alert_ids(const ha_presenter_t *p, uint32_t ids[2]);
 
 /* Battery voltage [mV] -> 0..100 % (linear between empty and full). */
 int ha_battery_pct(int mv, int empty_mv, int full_mv);

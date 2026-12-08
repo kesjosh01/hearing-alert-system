@@ -7,7 +7,10 @@
  *                        with a timeout = next deadline (blink step, hold time,
  *                        battery re-read), so it sleeps when nothing is due.
  *  - ui_pump   (prio 5): ha_receiver_wait_alert(portMAX_DELAY) -> event queue.
- *  - ui_button (prio 5): debounces the button after its interrupt.
+ *  - ui_button (prio 5): debounces the button after its interrupt; a press
+ *                        released before HA_UI_LONG_PRESS_MS is a short press
+ *                        (acted on at release), holding it that long is a
+ *                        long press (2026-12-08).
  *  - ui_guard  (prio 6): display watchdog. If an accepted alert is still not
  *                        on screen (= not ACKed) after a few seconds it asks
  *                        the UI to re-initialise the LCD, then reboots the C6
@@ -27,6 +30,16 @@
  * HA_UI_IDLE_PEEK_S, a second press turns it off. Link-down screens still
  * show (backlight on). Every HA_UI_BATT_CHECK_S outside alerts the battery is
  * measured; when low (ha_batt_mon) a notice is shown without vibration.
+ *
+ * Button commands to the S3 (2026-12-08):
+ *  - short press: besides stopping the alert on screen, the S3 is told to stop
+ *    its light pattern for it (DISMISS with the alert's event id). On the idle
+ *    screen a short press dismisses both FIRE and DOORBELL on the S3, since its
+ *    light may outlast this screen's hold time.
+ *  - long press (HA_UI_LONG_PRESS_MS): REBOOT_REQ. Idle: "본체를 재시작합니다"
+ *    + one pulse; not linked or no answer: "재시작 요청 실패" + two pulses.
+ *    During an alert only the vibration is given (the alert keeps the
+ *    screen), and none during a fire so its repeating pattern is kept.
  */
 #include "ha_ui.h"
 
@@ -46,6 +59,7 @@
 #include "freertos/queue.h"
 #include "freertos/task.h"
 
+#include "ha_button.h"
 #include "ha_display.h"
 #include "ha_events.h"
 #include "ha_haptic.h"
@@ -63,11 +77,12 @@
 
 static const char *TAG = "ha_ui";
 
-typedef enum { EV_ALERT, EV_BUTTON, EV_RECOVER, EV_LINK } ev_type_t;
+typedef enum { EV_ALERT, EV_BUTTON, EV_BUTTON_LONG, EV_RECOVER, EV_LINK, EV_CMD } ev_type_t;
 typedef struct {
     ev_type_t type;
     ha_alert_t alert;
-    bool link_up; /* EV_LINK */
+    bool link_up;     /* EV_LINK; EV_CMD: the S3 answered */
+    uint8_t cmd_type; /* EV_CMD: HA_MSG_DISMISS / HA_MSG_REBOOT_REQ */
 } ui_ev_t;
 
 static QueueHandle_t s_q;
@@ -402,6 +417,46 @@ static bool reboot_guard(void *ctx) {
     return !s_busy;
 }
 
+/* Tell the S3 to stop its light pattern for these alerts (best effort; the
+ * receiver logs a missing CMD_ACK). Nothing is sent while not linked. */
+static void dismiss_on_s3(const uint32_t *ids, int n) {
+    if (!ha_receiver_link_up()) return;
+    for (int i = 0; i < n; ++i) ha_receiver_send_dismiss(ids[i]);
+}
+
+/* Restart notice / failure: only on a non-alert screen, for a few seconds. */
+static void show_reboot_notice(bool ok, int64_t now) {
+    if (s_pres.state != HA_UI_IDLE) {
+        if (s_pres.state != HA_UI_FIRE) ha_haptic_play(ok ? HA_PAT_SELFTEST : HA_PAT_LINK_LOST);
+        return;
+    }
+    ha_haptic_play(ok ? HA_PAT_SELFTEST : HA_PAT_LINK_LOST);
+    s_peek_until = s_lowbat_until = INT64_MAX;
+    show_screen(ok ? HA_SCR_S3_REBOOT : HA_SCR_S3_REBOOT_FAIL, now);
+    s_notice_until = now + CONFIG_HA_UI_S3_REBOOT_NOTICE_MS;
+}
+
+static void on_long_press(void) {
+    int64_t now = now_ms();
+    esp_err_t err = ha_receiver_request_s3_reboot();
+    ESP_LOGW(TAG, "button held %d ms: S3 restart %s", CONFIG_HA_UI_LONG_PRESS_MS,
+             err == ESP_OK ? "requested" : "NOT possible (S3 not linked)");
+    show_reboot_notice(err == ESP_OK, now);
+}
+
+/* Result of a button command from the receiver's command task. */
+static void on_cmd_result(uint8_t type, bool acked) {
+    if (type == HA_MSG_REBOOT_REQ && !acked) show_reboot_notice(false, now_ms());
+    // acked: the S3 restarts now; the link screens follow on their own.
+}
+
+static void cmd_cb(uint8_t type, uint32_t value, bool acked, void *ctx) {
+    (void)value;
+    (void)ctx;
+    ui_ev_t ev = {.type = EV_CMD, .link_up = acked, .cmd_type = type};
+    if (xQueueSend(s_q, &ev, 0) != pdTRUE) ESP_LOGW(TAG, "UI queue full: command result dropped");
+}
+
 static void on_button(void) {
     int64_t now = now_ms();
 #if CONFIG_HA_UI_DEMO_BUTTON_CYCLE
@@ -416,6 +471,9 @@ static void on_button(void) {
     }
 #endif
     if (s_pres.state == HA_UI_IDLE) {
+        // The S3 light may still show an alert this screen no longer does.
+        static const uint32_t k_all[] = {HA_EVENT_FIRE_ALARM, HA_EVENT_DOORBELL};
+        dismiss_on_s3(k_all, 2);
         switch (s_scene.screen) {
         case HA_SCR_LINK_LOST:
         case HA_SCR_LINK_NOT_FOUND: // dismiss a link screen
@@ -434,6 +492,8 @@ static void on_button(void) {
 #else
         case HA_SCR_LOW_BATTERY:
         case HA_SCR_LINK_OK:
+        case HA_SCR_S3_REBOOT:
+        case HA_SCR_S3_REBOOT_FAIL:
             show_idle(now);
             break;
         default:
@@ -443,7 +503,10 @@ static void on_button(void) {
         }
         return;
     }
+    uint32_t ids[2];
+    int n = ha_presenter_alert_ids(&s_pres, ids); // what this press stops
     apply(ha_presenter_on_button(&s_pres, now), now);
+    dismiss_on_s3(ids, n);
 }
 
 static void on_timers(int64_t now) {
@@ -509,6 +572,8 @@ static void ui_task(void *arg) {
             if (ev.type == EV_ALERT) on_alert(&ev.alert);
             else if (ev.type == EV_RECOVER) recover_display("alert not on screen");
             else if (ev.type == EV_LINK) on_link(ev.link_up);
+            else if (ev.type == EV_CMD) on_cmd_result(ev.cmd_type, ev.link_up);
+            else if (ev.type == EV_BUTTON_LONG) on_long_press();
             else on_button();
         }
         on_timers(now_ms());
@@ -600,14 +665,25 @@ static void button_isr(void *arg) {
 static void button_task(void *arg) {
     (void)arg;
     const int pin = CONFIG_HA_UI_GPIO_BUTTON;
+    ha_button_t btn;
+    ha_button_init(&btn, CONFIG_HA_UI_LONG_PRESS_MS);
     for (;;) {
         ulTaskNotifyTake(pdTRUE, portMAX_DELAY);
         vTaskDelay(pdMS_TO_TICKS(30)); // debounce (demo: 30 ms)
-        if (gpio_get_level(pin) == 0) {
+        // Short press: sent on release. Long press: sent once while still held.
+        bool pressed = gpio_get_level(pin) == 0;
+        while (pressed) {
+            if (ha_button_update(&btn, true, now_ms()) == HA_BTN_LONG) {
+                ui_ev_t ev = {.type = EV_BUTTON_LONG};
+                xQueueSend(s_q, &ev, 0);
+            }
+            vTaskDelay(pdMS_TO_TICKS(20));
+            pressed = gpio_get_level(pin) == 0;
+        }
+        if (ha_button_update(&btn, false, now_ms()) == HA_BTN_SHORT) {
             ui_ev_t ev = {.type = EV_BUTTON};
             xQueueSend(s_q, &ev, 0);
         }
-        while (gpio_get_level(pin) == 0) vTaskDelay(pdMS_TO_TICKS(20)); // wait for release
         vTaskDelay(pdMS_TO_TICKS(30));
         gpio_intr_enable(pin);
     }
@@ -692,6 +768,7 @@ esp_err_t ha_ui_start(void) {
         return ESP_ERR_NO_MEM;
     ha_receiver_set_reboot_guard(reboot_guard, NULL);
     ha_receiver_set_link_callback(link_cb, NULL);
+    ha_receiver_set_command_callback(cmd_cb, NULL);
     if (ha_receiver_link_up()) link_cb(true, NULL); // linked before the UI was ready
 #if CONFIG_HA_RX_ACK_ON_DISPLAY
     if (xTaskCreate(guard_task, "ui_guard", 3072, (void *)(uintptr_t)prior_reboots, 6,

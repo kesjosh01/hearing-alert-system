@@ -92,6 +92,17 @@ ha_screen_t ha_presenter_screen(const ha_presenter_t *p) {
     }
 }
 
+int ha_presenter_alert_ids(const ha_presenter_t *p, uint32_t ids[2]) {
+    int n = 0;
+    if (p->state == HA_UI_FIRE) {
+        ids[n++] = HA_EVENT_FIRE_ALARM;
+        if (p->doorbell_too) ids[n++] = HA_EVENT_DOORBELL;
+    } else if (p->state == HA_UI_DOORBELL) {
+        ids[n++] = HA_EVENT_DOORBELL;
+    }
+    return n;
+}
+
 /* ----------------------------------------------------------- battery */
 
 int ha_battery_pct(int mv, int empty_mv, int full_mv) {

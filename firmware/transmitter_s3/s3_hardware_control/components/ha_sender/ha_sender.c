@@ -16,10 +16,12 @@
 #include <inttypes.h>
 #include <string.h>
 
+#include "esp_attr.h"
 #include "esp_event.h"
 #include "esp_log.h"
 #include "esp_netif.h"
 #include "esp_random.h"
+#include "esp_system.h"
 #include "esp_timer.h"
 #include "esp_wifi.h"
 #include "freertos/FreeRTOS.h"
@@ -59,6 +61,17 @@ static void *s_time_ctx;
 static ha_link_cb_t s_link_cb;
 static void *s_link_ctx;
 static volatile bool s_link_cb_new; /* deliver the current state to a new callback */
+static ha_dismiss_cb_t s_dismiss_cb;
+static void *s_dismiss_ctx;
+
+/* Receiver commands (2026-12-08): executed once per (receiver session, seq).
+ * The last REBOOT_REQ survives esp_restart(), so a late retransmission of the
+ * same request is answered but cannot restart the S3 a second time. */
+static ha_cmd_seen_t s_cmd_seen; /* sender task only */
+#define CMD_RTC_MAGIC 0x48414342u /* "HACB" */
+static RTC_NOINIT_ATTR uint32_t s_rtc_cmd_magic;
+static RTC_NOINIT_ATTR uint32_t s_rtc_cmd_session;
+static RTC_NOINIT_ATTR uint32_t s_rtc_cmd_seq;
 
 static int64_t now_ms(void) { return esp_timer_get_time() / 1000; }
 
@@ -156,6 +169,11 @@ void ha_sender_set_link_callback(ha_link_cb_t cb, void *ctx) {
     s_link_ctx = ctx;
     s_link_cb = cb;
     s_link_cb_new = true;
+}
+
+void ha_sender_set_dismiss_callback(ha_dismiss_cb_t cb, void *ctx) {
+    s_dismiss_ctx = ctx;
+    s_dismiss_cb = cb;
 }
 
 void ha_sender_set_time_provider(ha_time_provider_t provider, void *ctx) {
@@ -273,6 +291,42 @@ static void send_hello_ack(int fd, const struct sockaddr_in *to, uint32_t s3_ses
         ESP_LOGW(TAG, "HELLO_ACK sendto failed errno=%d", errno);
 }
 
+/* DISMISS / REBOOT_REQ from the registered receiver. Called outside the lock.
+ * Every copy is answered with CMD_ACK; the action runs once. */
+static void handle_command(int fd, const ha_v1_frame_t *f, const struct sockaddr_in *from) {
+    bool fresh = ha_cmd_seen_accept(&s_cmd_seen, f->session, f->seq);
+    ha_v1_frame_t ack = {HA_MSG_CMD_ACK, f->session, f->seq, f->type};
+    uint8_t out[HA_V1_LEN];
+    ha_v1_encode(&ack, out);
+    if (sendto(fd, out, sizeof(out), 0, (const struct sockaddr *)from, sizeof(*from)) !=
+        sizeof(out))
+        ESP_LOGW(TAG, "CMD_ACK sendto failed errno=%d", errno);
+    if (!fresh) {
+        ESP_LOGI(TAG, "%s seq=%" PRIu32 " again (retransmission); re-ACK only",
+                 f->type == HA_MSG_DISMISS ? "DISMISS" : "REBOOT_REQ", f->seq);
+        return;
+    }
+    if (f->type == HA_MSG_DISMISS) {
+        ESP_LOGI(TAG, "DISMISS id=0x%08" PRIx32 "(%s) seq=%" PRIu32
+                 ": receiver button stopped this alert", f->value, ha_event_name(f->value), f->seq);
+        ha_dismiss_cb_t cb = s_dismiss_cb;
+        if (cb) cb(f->value, s_dismiss_ctx);
+        return;
+    }
+#if CONFIG_HA_TX_REMOTE_REBOOT
+    ESP_LOGW(TAG, "REBOOT_REQ seq=%" PRIu32 " from the receiver (long button press) -> "
+             "restarting the S3; queued events are dropped", f->seq);
+    s_rtc_cmd_magic = CMD_RTC_MAGIC;
+    s_rtc_cmd_session = f->session;
+    s_rtc_cmd_seq = f->seq;
+    // Let the CMD_ACK leave the radio and the log drain before the restart.
+    vTaskDelay(pdMS_TO_TICKS(300));
+    esp_restart();
+#else
+    ESP_LOGW(TAG, "REBOOT_REQ seq=%" PRIu32 " ignored (HA_TX_REMOTE_REBOOT off)", f->seq);
+#endif
+}
+
 static void handle_datagram(int fd, const uint8_t *buf, int n, const struct sockaddr_in *from) {
     ha_v1_frame_t f;
     ha_decode_result_t dr = ha_v1_decode(buf, (size_t)n, &f);
@@ -316,8 +370,21 @@ static void handle_datagram(int fd, const uint8_t *buf, int n, const struct sock
             ESP_LOGI(TAG, "C3_STATE modem_sleep=MIN auto_light_sleep=%" PRIu32, f.seq);
         return;
     }
+    case HA_MSG_DISMISS:
+    case HA_MSG_REBOOT_REQ: {
+        // Only the registered receiver (address, port and session of its HELLO).
+        bool ok = ha_tx_from_peer(&s_tx, &f, ip, port);
+        xSemaphoreGive(s_lock);
+        if (!ok || !ha_v1_command_fields_valid(&f)) {
+            ESP_LOGW(TAG, "command type=%u seq=%" PRIu32 " ignored (%s)", f.type, f.seq,
+                     ok ? "invalid fields" : "not from the registered receiver");
+            return;
+        }
+        handle_command(fd, &f, from);
+        return;
+    }
     default:
-        xSemaphoreGive(s_lock); // EVENT is S3->C3 only: wrong direction
+        xSemaphoreGive(s_lock); // EVENT / HELLO_ACK / CMD_ACK are S3->C3 only: wrong direction
         return;
     }
 }
@@ -460,6 +527,13 @@ esp_err_t ha_sender_start(void) {
     cfg.rand32 = rand32;
     cfg.report = core_report;
     ha_tx_init(&s_tx, &cfg, esp_random());
+    ha_cmd_seen_init(&s_cmd_seen);
+    if (esp_reset_reason() == ESP_RST_SW && s_rtc_cmd_magic == CMD_RTC_MAGIC) {
+        // Restarted by REBOOT_REQ: its late copies must not restart us again.
+        ha_cmd_seen_accept(&s_cmd_seen, s_rtc_cmd_session, s_rtc_cmd_seq);
+        ESP_LOGW(TAG, "started after a receiver REBOOT_REQ (seq=%" PRIu32 ")", s_rtc_cmd_seq);
+    }
+    s_rtc_cmd_magic = 0;
 
     esp_err_t err = start_softap();
     if (err != ESP_OK) return err;

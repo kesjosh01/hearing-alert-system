@@ -143,6 +143,23 @@ menu "Hearing Alert C6 UI (display / vibration / button)"
             alert ends) until the link returns or the button dismisses it.
             Alerts always replace these screens. No time or date is shown.
 
+    config HA_UI_LONG_PRESS_MS
+        int "Button held this long: restart the S3 base unit [ms]"
+        range 1000 10000
+        default 3000
+        help
+            2026-12-08. A shorter press acts on release (stop the alert on
+            screen and the S3 alert light, battery screen, ...). Reaching this
+            time sends REBOOT_REQ to the S3 at once (still held).
+
+    config HA_UI_S3_REBOOT_NOTICE_MS
+        int "'본체를 재시작합니다' / '재시작 요청 실패' screen duration [ms]"
+        range 1000 30000
+        default 3000
+        help
+            2026-12-08. Shown only while no alert is on screen; during an
+            alert the request gets vibration feedback only.
+
     config HA_UI_LINK_LOST_VIBRATE
         bool "Two short pulses when the link to the base unit is lost"
         default y

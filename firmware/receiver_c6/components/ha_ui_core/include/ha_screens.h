@@ -14,6 +14,9 @@
  *   BLANK         all black; idle with the backlight off (receiver/xiao, HA_UI_IDLE_BLANK)
  *   LOW_BATTERY   battery outline with a little red, "배터리 부족 / 충전하세요"
  *                 (2026-11-30 receiver2 demo; no vibration)
+ *   S3_REBOOT     blue circle with a restart arrow, "본체를 / 재시작합니다"
+ *                 (2026-12-08: button held 3 s, request sent; ~3 s)
+ *   S3_REBOOT_FAIL orange "!", "재시작 요청 / 실패" (not linked, or no answer)
  * The link screens contain no time or date (2026-12-02 decision).
  *
  * ha_scene_draw() is clip-safe: call it for each band/dirty rectangle.
@@ -38,6 +41,8 @@ typedef enum {
     HA_SCR_LINK_NOT_FOUND,
     HA_SCR_BLANK,
     HA_SCR_LOW_BATTERY,
+    HA_SCR_S3_REBOOT,
+    HA_SCR_S3_REBOOT_FAIL,
     HA_SCR_COUNT
 } ha_screen_t;
 

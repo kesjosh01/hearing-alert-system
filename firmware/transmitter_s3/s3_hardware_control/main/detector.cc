@@ -40,10 +40,16 @@ struct Decisions {
     void update(const uint8_t scores[3], int64_t now) {
         bool present[2];
         ha_presence_update(&presence, scores, cuts, required_hits, fire_requires_argmax, present);
+        publish(present, now);
         // Fire takes visual priority when both classes are present. Each
-        // present window extends the alert; it ends after its hold time.
+        // present window extends the alert; it ends after its hold time. An
+        // alert dismissed on the wearable stays dark until publish() sends a
+        // new alert of that kind (ha_led_rearm) or the sound stops.
         if (present[0]) ha_led_report(HA_LED_FIRE);
         else if (present[1]) ha_led_report(HA_LED_DOORBELL);
+    }
+
+    void publish(const bool present[2], int64_t now) {
         uint32_t ids[2];
         ha_episode_t *episodes[2];
         ha_episode_t before[2];
@@ -64,6 +70,9 @@ struct Decisions {
             ha_publish_events(ids, n, results, nullptr);
             for (size_t i = 0; i < n; ++i) {
                 if (results[i] == HA_PUBLISH_OK || results[i] == HA_PUBLISH_OK_EVICTED_OLDEST) {
+                    // A new alert goes to the wearable: the light shows it too,
+                    // even if the previous one was dismissed there.
+                    ha_led_rearm(ids[i] == HA_EVENT_FIRE_ALARM ? HA_LED_FIRE : HA_LED_DOORBELL);
                     ESP_LOGI(TAG, "detected %s at %lld ms -> %s", ha_event_name(ids[i]),
                              (long long)now, ha_publish_result_name(results[i]));
                 } else {

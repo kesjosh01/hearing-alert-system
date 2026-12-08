@@ -32,6 +32,7 @@ extern "C" {
 #define HA_GREEN 0x07E0u  /* battery ring, link OK notice (not an alert colour) */
 #define HA_YELLOW 0xFFE0u /* low-battery notice only */
 #define HA_ORANGE 0xFD20u /* link-lost notices only */
+#define HA_BLUE 0x2B7Fu   /* S3 restart notice only (RGB888 ~0x2868F8) */
 #define HA_TEAL 0x05FFu   /* doorbell: RGB888 0x00BEFF, hue ~195 deg */
 #define HA_DGRAY 0x2104u
 #define HA_GRAY 0x7BEFu

@@ -80,6 +80,16 @@ void ha_sender_set_time_provider(ha_time_provider_t provider, void *ctx);
 typedef void (*ha_link_cb_t)(bool linked, void *ctx);
 void ha_sender_set_link_callback(ha_link_cb_t cb, void *ctx);
 
+/* Receiver button dismissed this alert on its screen (2026-12-08): the S3 should
+ * stop its own light for it. event_id is HA_EVENT_FIRE_ALARM or
+ * HA_EVENT_DOORBELL. Called once per command (retransmissions are filtered)
+ * from the sender task; must return quickly and must not block. */
+typedef void (*ha_dismiss_cb_t)(uint32_t event_id, void *ctx);
+void ha_sender_set_dismiss_callback(ha_dismiss_cb_t cb, void *ctx);
+
+/* A long press on the receiver button sends REBOOT_REQ: the sender answers it
+ * and calls esp_restart() itself (CONFIG_HA_TX_REMOTE_REBOOT, default on). */
+
 typedef struct {
     ha_tx_stats_t tx;
     uint32_t queued;

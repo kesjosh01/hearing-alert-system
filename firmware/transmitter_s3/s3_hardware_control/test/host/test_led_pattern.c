@@ -25,7 +25,7 @@ static int g_fail, g_checks;
 static ha_led_cfg_t default_cfg(void) {
     ha_led_cfg_t c = {0};
     c.max_level = 255;
-    c.style[HA_LED_IDLE] = (ha_led_style_t){.rgb = 0xFFC88C, .brightness_pct = 25,
+    c.style[HA_LED_IDLE] = (ha_led_style_t){.rgb = 0xFFC88C, .brightness_pct = 100,
                                             .wave = HA_LED_WAVE_DIP, .period_ms = 3000,
                                             .off_ms = 0};
     c.style[HA_LED_IDLE_UNLINKED] = c.style[HA_LED_IDLE];
@@ -173,9 +173,9 @@ static void test_back_to_idle(void) {
     uint8_t rgb[3];
     ha_led_engine_init(&e, &c, 0);
 
-    // Boot: not linked -> beige 25 % with a dark dip at 2.7..3.0 s.
+    // Boot: not linked -> beige 100 % with a dark dip at 2.7..3.0 s.
     CHECK_EQ(ha_led_engine_render(&e, 0, rgb), HA_LED_IDLE_UNLINKED);
-    CHECK_RGB(rgb, 64, 50, 35); // 0xFF,0xC8,0x8C * 25 %
+    CHECK_RGB(rgb, 255, 200, 140); // 0xFF,0xC8,0x8C at 100 % (2026-12-08)
     ha_led_engine_render(&e, 2800, rgb);
     CHECK_RGB(rgb, 0, 0, 0);
 
@@ -188,14 +188,14 @@ static void test_back_to_idle(void) {
     }
     for (int64_t t = 6000; t < 12000; t += 7) {
         CHECK_EQ(ha_led_engine_render(&e, t, rgb), HA_LED_IDLE);
-        CHECK_RGB(rgb, 64, 50, 35);
+        CHECK_RGB(rgb, 255, 200, 140);
     }
 
     ha_led_engine_detect(&e, HA_LED_FIRE, 13000);
     CHECK_EQ(ha_led_engine_render(&e, 13000, rgb), HA_LED_FIRE);
     CHECK_EQ(ha_led_engine_render(&e, 22999, rgb), HA_LED_FIRE);
     CHECK_EQ(ha_led_engine_render(&e, 23000, rgb), HA_LED_IDLE);
-    CHECK_RGB(rgb, 64, 50, 35);
+    CHECK_RGB(rgb, 255, 200, 140);
 
     ha_led_engine_detect(&e, HA_LED_DOORBELL, 30000);
     CHECK_EQ(ha_led_engine_render(&e, 44999, rgb), HA_LED_DOORBELL);
@@ -229,7 +229,81 @@ static void test_max_level(void) {
     CHECK_RGB(rgb, 32, 0, 0);
 }
 
+/* 2026-12-08: the wearable's button dismisses an alert; the S3 light follows. */
+static void test_dismiss(void) {
+    ha_led_cfg_t c = default_cfg();
+    ha_led_engine_t e;
+    ha_led_engine_init(&e, &c, 0);
+    ha_led_engine_set_linked(&e, true, 0);
+    ha_led_engine_state(&e, 5000); // link flashes are over
+    CHECK_EQ(ha_led_engine_state(&e, 5000), HA_LED_IDLE);
+
+    // Fire is shown, the user dismisses it on the wearable: off at once.
+    ha_led_engine_detect(&e, HA_LED_FIRE, 10000);
+    CHECK_EQ(ha_led_engine_state(&e, 10000), HA_LED_FIRE);
+    ha_led_engine_dismiss(&e, HA_LED_FIRE, 11000);
+    CHECK_EQ(ha_led_engine_state(&e, 11000), HA_LED_IDLE);
+    // The alarm keeps sounding (a window every 500 ms): stays off.
+    for (int64_t t = 11500; t <= 30000; t += 500) {
+        ha_led_engine_detect(&e, HA_LED_FIRE, t);
+        CHECK_EQ(ha_led_engine_state(&e, t), HA_LED_IDLE);
+    }
+    // The S3 sends the 30 s re-alert to the wearable: the light comes back.
+    ha_led_engine_rearm(&e, HA_LED_FIRE);
+    ha_led_engine_detect(&e, HA_LED_FIRE, 40000);
+    CHECK_EQ(ha_led_engine_state(&e, 40000), HA_LED_FIRE);
+
+    // Dismiss again; the sound stops, and a new alarm later is a new alert
+    // (even before the detector re-arms the event, the light shows again).
+    ha_led_engine_dismiss(&e, HA_LED_FIRE, 41000);
+    CHECK_EQ(ha_led_engine_state(&e, 41000), HA_LED_IDLE);
+    ha_led_engine_detect(&e, HA_LED_FIRE, 49999); // still muted: < hold since 40000
+    CHECK_EQ(ha_led_engine_state(&e, 49999), HA_LED_IDLE);
+    CHECK_EQ(ha_led_engine_state(&e, 59999), HA_LED_IDLE); // silence ...
+    ha_led_engine_detect(&e, HA_LED_FIRE, 60000);          // ... for the 10 s hold: new
+    CHECK_EQ(ha_led_engine_state(&e, 60000), HA_LED_FIRE);
+    CHECK_EQ(ha_led_engine_state(&e, 69999), HA_LED_FIRE);
+    CHECK_EQ(ha_led_engine_state(&e, 70000), HA_LED_IDLE); // normal hold end
+
+    // Dismissing fire uncovers a doorbell that is still active; dismissing
+    // both (fire screen with bell badge) leaves idle.
+    ha_led_engine_detect(&e, HA_LED_DOORBELL, 100000);
+    ha_led_engine_detect(&e, HA_LED_FIRE, 100000);
+    CHECK_EQ(ha_led_engine_state(&e, 100000), HA_LED_FIRE);
+    ha_led_engine_dismiss(&e, HA_LED_FIRE, 101000);
+    CHECK_EQ(ha_led_engine_state(&e, 101000), HA_LED_DOORBELL);
+    ha_led_engine_dismiss(&e, HA_LED_DOORBELL, 101000);
+    CHECK_EQ(ha_led_engine_state(&e, 101000), HA_LED_IDLE);
+    ha_led_engine_detect(&e, HA_LED_DOORBELL, 102000); // same ring still heard
+    CHECK_EQ(ha_led_engine_state(&e, 102000), HA_LED_IDLE);
+    ha_led_engine_rearm(&e, HA_LED_DOORBELL);           // new doorbell event sent
+    ha_led_engine_detect(&e, HA_LED_DOORBELL, 120000);
+    CHECK_EQ(ha_led_engine_state(&e, 120000), HA_LED_DOORBELL);
+
+    // A dismiss after the light already ended still mutes the ongoing sound.
+    ha_led_engine_init(&e, &c, 0);
+    ha_led_engine_set_linked(&e, true, 0);
+    ha_led_engine_detect(&e, HA_LED_DOORBELL, 1000);
+    CHECK_EQ(ha_led_engine_state(&e, 16000), HA_LED_IDLE); // hold over
+    ha_led_engine_dismiss(&e, HA_LED_DOORBELL, 16500);
+    ha_led_engine_detect(&e, HA_LED_DOORBELL, 17000);
+    CHECK_EQ(ha_led_engine_state(&e, 17000), HA_LED_IDLE);
+
+    // Only alerts can be dismissed; the link flashes and idle are untouched.
+    ha_led_engine_init(&e, &c, 0);
+    ha_led_engine_set_linked(&e, true, 0);
+    ha_led_engine_dismiss(&e, HA_LED_LINK, 100);
+    ha_led_engine_dismiss(&e, HA_LED_IDLE, 100);
+    CHECK_EQ(ha_led_engine_state(&e, 100), HA_LED_LINK);
+    // clear() also forgets mutes.
+    ha_led_engine_dismiss(&e, HA_LED_FIRE, 200);
+    ha_led_engine_clear(&e);
+    ha_led_engine_detect(&e, HA_LED_FIRE, 300);
+    CHECK_EQ(ha_led_engine_state(&e, 300), HA_LED_FIRE);
+}
+
 int main(void) {
+    test_dismiss();
     test_fire_temporal3();
     test_fire_engine_phase();
     test_flash_rate();

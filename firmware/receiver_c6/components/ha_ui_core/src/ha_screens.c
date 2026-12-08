@@ -102,6 +102,30 @@ static void draw_low_battery(ha_canvas_t *c) {
     ha_gfx_text_center(c, &ha_font_notice, "충전하세요", CX, LINK_LINE2_Y, HA_WHITE);
 }
 
+/* S3 restart (2026-12-08): the request notice (blue, circular arrow) and its
+ * failure (orange "!" like the link-lost screens), two lines below. */
+static void draw_s3_reboot(const ha_scene_t *s, ha_canvas_t *c) {
+    ha_gfx_fill(c, HA_BLACK);
+    const char *l1, *l2;
+    if (s->screen == HA_SCR_S3_REBOOT) {
+        ha_gfx_circle(c, CX, LINK_ICON_Y, 38, HA_BLUE);
+        ha_gfx_annulus(c, CX, LINK_ICON_Y, 15, 23, HA_WHITE);           // arrow ring
+        ha_gfx_rect(c, CX, LINK_ICON_Y - 25, 26, 17, HA_BLUE);          // gap at 1-2 o'clock
+        ha_gfx_triangle(c, CX - 2, LINK_ICON_Y - 30, CX - 2, LINK_ICON_Y - 8, // arrow head
+                        CX + 13, LINK_ICON_Y - 19, HA_WHITE);
+        l1 = "본체를";
+        l2 = "재시작합니다";
+    } else {
+        ha_gfx_circle(c, CX, LINK_ICON_Y, 38, HA_ORANGE);
+        ha_gfx_round_rect(c, CX - 5, LINK_ICON_Y - 24, 11, 32, 5, HA_BLACK); // "!" bar
+        ha_gfx_circle(c, CX, LINK_ICON_Y + 19, 6, HA_BLACK);                  // "!" dot
+        l1 = "재시작 요청";
+        l2 = "실패";
+    }
+    ha_gfx_text_center(c, &ha_font_notice, l1, CX, LINK_LINE1_Y, HA_WHITE);
+    ha_gfx_text_center(c, &ha_font_notice, l2, CX, LINK_LINE2_Y, HA_WHITE);
+}
+
 /* Idle: the demo's battery ring plus the percentage in large digits. */
 static void draw_idle(const ha_scene_t *s, ha_canvas_t *c) {
     arc_init();
@@ -150,6 +174,8 @@ void ha_scene_draw(const ha_scene_t *s, ha_canvas_t *c) {
     case HA_SCR_LINK_NOT_FOUND: draw_link(s, c); break;
     case HA_SCR_BLANK: ha_gfx_fill(c, HA_BLACK); break;
     case HA_SCR_LOW_BATTERY: draw_low_battery(c); break;
+    case HA_SCR_S3_REBOOT:
+    case HA_SCR_S3_REBOOT_FAIL: draw_s3_reboot(s, c); break;
     case HA_SCR_IDLE:
     default: draw_idle(s, c); break;
     }
@@ -166,6 +192,8 @@ const char *ha_screen_name(ha_screen_t s) {
     case HA_SCR_LINK_NOT_FOUND: return "LINK_NOT_FOUND";
     case HA_SCR_BLANK: return "BLANK";
     case HA_SCR_LOW_BATTERY: return "LOW_BATTERY";
+    case HA_SCR_S3_REBOOT: return "S3_REBOOT";
+    case HA_SCR_S3_REBOOT_FAIL: return "S3_REBOOT_FAIL";
     default: return "?";
     }
 }

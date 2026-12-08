@@ -9,6 +9,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "ha_button.h"
 #include "ha_events.h"
 #include "ha_gfx.h"
 #include "ha_presenter.h"
@@ -254,6 +255,8 @@ static void test_scenes(const char *preview_dir) {
         {"link_not_found", {HA_SCR_LINK_NOT_FOUND, false, 0}},
         {"blank", {HA_SCR_BLANK, false, 70}},
         {"low_battery", {HA_SCR_LOW_BATTERY, false, 0}},
+        {"s3_reboot", {HA_SCR_S3_REBOOT, false, 0}},
+        {"s3_reboot_fail", {HA_SCR_S3_REBOOT_FAIL, false, 0}},
     };
     for (size_t i = 0; i < sizeof(k) / sizeof(k[0]); ++i) {
         CHECK(bands_match(&k[i].s, 20));
@@ -318,6 +321,7 @@ static void test_link_text_fits(void) {
         {"본체와", 142}, {"연결되었습니다", 175}, {"본체와 연결이", 142}, {"끊겼습니다", 175},
         {"본체를 찾을 수", 142}, {"없습니다", 175},
         {"배터리 부족", 142}, {"충전하세요", 175}, // low-battery notice (receiver/xiao)
+        {"본체를", 142}, {"재시작합니다", 175}, {"재시작 요청", 142}, {"실패", 175}, // 2026-12-08
     };
     for (size_t i = 0; i < sizeof(lines) / sizeof(lines[0]); ++i) {
         int x1, y1, w, h;
@@ -375,7 +379,54 @@ static void test_recovery(void) {
     CHECK(strcmp(ha_rec_action_name(HA_REC_REBOOT), "reboot") == 0);
 }
 
+/* 2026-12-08: short press acts on release, a 3 s hold is a long press. */
+static void test_button(void) {
+    ha_button_t b;
+    ha_button_init(&b, 3000);
+    CHECK_EQ(ha_button_update(&b, false, 0), HA_BTN_NONE);
+    CHECK_EQ(ha_button_update(&b, true, 1000), HA_BTN_NONE);  // pressed
+    CHECK_EQ(ha_button_update(&b, true, 1200), HA_BTN_NONE);
+    CHECK_EQ(ha_button_update(&b, false, 1250), HA_BTN_SHORT); // released
+    CHECK_EQ(ha_button_update(&b, false, 1300), HA_BTN_NONE);
+    // Just under 3 s is still short.
+    CHECK_EQ(ha_button_update(&b, true, 2000), HA_BTN_NONE);
+    CHECK_EQ(ha_button_update(&b, true, 4999), HA_BTN_NONE);
+    CHECK_EQ(ha_button_update(&b, false, 4999), HA_BTN_SHORT);
+    // 3 s: LONG once while held, nothing on release.
+    CHECK_EQ(ha_button_update(&b, true, 10000), HA_BTN_NONE);
+    CHECK_EQ(ha_button_update(&b, true, 12980), HA_BTN_NONE);
+    CHECK_EQ(ha_button_update(&b, true, 13000), HA_BTN_LONG);
+    CHECK_EQ(ha_button_update(&b, true, 15000), HA_BTN_NONE);
+    CHECK_EQ(ha_button_update(&b, true, 30000), HA_BTN_NONE);
+    CHECK_EQ(ha_button_update(&b, false, 30020), HA_BTN_NONE);
+    // The next press starts over.
+    CHECK_EQ(ha_button_update(&b, true, 40000), HA_BTN_NONE);
+    CHECK_EQ(ha_button_update(&b, false, 40100), HA_BTN_SHORT);
+}
+
+/* What the button dismisses: the alert(s) on screen, by event id. */
+static void test_presenter_alert_ids(void) {
+    ha_presenter_t p;
+    uint32_t ids[2];
+    ha_presenter_init(&p, &k_cfg);
+    CHECK_EQ(ha_presenter_alert_ids(&p, ids), 0);
+    ha_presenter_on_alert(&p, HA_EVENT_DOORBELL, 0);
+    CHECK_EQ(ha_presenter_alert_ids(&p, ids), 1);
+    CHECK_EQ(ids[0], HA_EVENT_DOORBELL);
+    ha_presenter_on_alert(&p, HA_EVENT_FIRE_ALARM, 100); // doorbell becomes the badge
+    CHECK_EQ(ha_presenter_alert_ids(&p, ids), 2);
+    CHECK_EQ(ids[0], HA_EVENT_FIRE_ALARM);
+    CHECK_EQ(ids[1], HA_EVENT_DOORBELL);
+    ha_presenter_on_button(&p, 200);
+    CHECK_EQ(ha_presenter_alert_ids(&p, ids), 0);
+    ha_presenter_on_alert(&p, HA_EVENT_FIRE_ALARM, 300);
+    CHECK_EQ(ha_presenter_alert_ids(&p, ids), 1);
+    CHECK_EQ(ids[0], HA_EVENT_FIRE_ALARM);
+}
+
 int main(int argc, char **argv) {
+    test_button();
+    test_presenter_alert_ids();
     test_presenter_basic();
     test_presenter_priority();
     test_patterns();

@@ -45,7 +45,7 @@ menu "S3 hardware control"
         config HA_LED_IDLE_BRIGHTNESS_PCT
             int "Idle brightness [%]"
             range 1 100
-            default 25
+            default 100
 
         config HA_LED_UNLINKED_DIP_PERIOD_MS
             int "Idle, wearable not linked: one dark dip every [ms]"
