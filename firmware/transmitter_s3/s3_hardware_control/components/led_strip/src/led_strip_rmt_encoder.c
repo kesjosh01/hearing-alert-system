@@ -116,6 +116,40 @@ esp_err_t rmt_new_led_strip_encoder(const led_strip_encoder_config_t *config, rm
             },
             .flags.msb_first = 1 // WS2812 transfer bit order: G7...G0R7...R0B7...B0
         };
+    } else if (config->led_model == LED_MODEL_WS2811) {
+        // Standard WS2811 low-speed mode: 400 kbit/s, 2.5 us per bit.
+        bytes_encoder_config = (rmt_bytes_encoder_config_t) {
+            .bit0 = {
+                .level0 = 1,
+                .duration0 = 0.5 * config->resolution / 1000000, // T0H=0.5us
+                .level1 = 0,
+                .duration1 = 2.0 * config->resolution / 1000000, // T0L=2.0us
+            },
+            .bit1 = {
+                .level0 = 1,
+                .duration0 = 1.2 * config->resolution / 1000000, // T1H=1.2us
+                .level1 = 0,
+                .duration1 = 1.3 * config->resolution / 1000000, // T1L=1.3us
+            },
+            .flags.msb_first = 1 // WS2811 transfer bit order: G7...G0R7...R0B7...B0
+        };
+    } else if (config->led_model == LED_MODEL_WS2811_800KHZ) {
+        // WS2811 high-speed mode halves the pulse timings; reset stays >50us.
+        bytes_encoder_config = (rmt_bytes_encoder_config_t) {
+            .bit0 = {
+                .level0 = 1,
+                .duration0 = 0.25 * config->resolution / 1000000, // T0H=0.25us
+                .level1 = 0,
+                .duration1 = 1.0 * config->resolution / 1000000, // T0L=1.0us
+            },
+            .bit1 = {
+                .level0 = 1,
+                .duration0 = 0.6 * config->resolution / 1000000, // T1H=0.6us
+                .level1 = 0,
+                .duration1 = 0.65 * config->resolution / 1000000, // T1L=0.65us
+            },
+            .flags.msb_first = 1 // WS2811 transfer bit order: G7...G0R7...R0B7...B0
+        };
     } else {
         assert(false);
     }
@@ -123,7 +157,8 @@ esp_err_t rmt_new_led_strip_encoder(const led_strip_encoder_config_t *config, rm
     rmt_copy_encoder_config_t copy_encoder_config = {};
     ESP_GOTO_ON_ERROR(rmt_new_copy_encoder(&copy_encoder_config, &led_encoder->copy_encoder), err, TAG, "create copy encoder failed");
 
-    uint32_t reset_ticks = config->resolution / 1000000 * 280 / 2; // reset code duration defaults to 280us to accomodate WS2812B-V5
+    uint32_t reset_us = 280; // comfortably exceeds the WS2811 minimum (>50us)
+    uint32_t reset_ticks = config->resolution / 1000000 * reset_us / 2;
     led_encoder->reset_code = (rmt_symbol_word_t) {
         .level0 = 0,
         .duration0 = reset_ticks,

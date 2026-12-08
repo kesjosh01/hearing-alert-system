@@ -18,7 +18,9 @@
 namespace {
 constexpr char TAG[] = "ha_detect";
 constexpr uint8_t cuts[] = {HA_FIRE_CUT, HA_BELL_CUT};
-constexpr uint8_t required_hits[] = {HA_FIRE_REQUIRED_HITS, HA_BELL_REQUIRED_HITS};
+// These are fixed detection policy constants, not menuconfig options.
+constexpr uint8_t required_hits[] = {2, 2};
+constexpr bool fire_requires_argmax = true;
 static_assert(HA_HOP_SAMPLES * 2 == hearing::kAudioSamples);
 int16_t window[hearing::kAudioSamples];
 hearing::FrontendWorkspace frontend;
@@ -37,7 +39,7 @@ struct Decisions {
 
     void update(const uint8_t scores[3], int64_t now) {
         bool present[2];
-        ha_presence_update(&presence, scores, cuts, required_hits, HA_FIRE_REQUIRES_ARGMAX, present);
+        ha_presence_update(&presence, scores, cuts, required_hits, fire_requires_argmax, present);
         // Fire takes visual priority when both classes are present. Each
         // present window extends the alert; it ends after its hold time.
         if (present[0]) ha_led_report(HA_LED_FIRE);

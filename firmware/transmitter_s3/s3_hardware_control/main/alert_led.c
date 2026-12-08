@@ -9,6 +9,15 @@
 #include "led_strip.h"
 #include "sdkconfig.h"
 
+#ifndef CONFIG_HA_LED_RGB_ORDER
+// The installed WS2811 modules show red as green with GRB ordering.
+#define CONFIG_HA_LED_RGB_ORDER 1
+#endif
+#ifndef CONFIG_HA_LED_WS2811_800KHZ
+// Keep pre-existing sdkconfig files on the NeoPixel-compatible fast mode.
+#define CONFIG_HA_LED_WS2811_800KHZ 1
+#endif
+
 #define HA_LED_TICK_MS 20 /* 50 Hz render: smooth breathing, exact blink edges */
 
 static const char *TAG = "ha_led";
@@ -80,7 +89,9 @@ static const char *state_name(ha_led_state_t s) {
 }
 
 static esp_err_t write_led(const uint8_t rgb[3]) {
-    esp_err_t err = led_strip_set_pixel(strip, 0, rgb[0], rgb[1], rgb[2]);
+    esp_err_t err = ESP_OK;
+    for (uint32_t i = 0; i < 3 && err == ESP_OK; ++i)
+        err = led_strip_set_pixel(strip, i, rgb[0], rgb[1], rgb[2]);
     if (err == ESP_OK) err = led_strip_refresh(strip);
     return err;
 }
@@ -116,16 +127,25 @@ static void led_task(void *arg) {
 }
 
 esp_err_t ha_led_init(void) {
+#if CONFIG_HA_LED_RGB_ORDER
+    const led_pixel_format_t pixel_format = LED_PIXEL_FORMAT_RGB;
+#else
+    const led_pixel_format_t pixel_format = LED_PIXEL_FORMAT_GRB;
+#endif
     const led_strip_config_t strip_config = {
         .strip_gpio_num = CONFIG_HA_LED_GPIO,
-        .max_leds = 1,
-        .led_pixel_format = LED_PIXEL_FORMAT_GRB,
-        .led_model = LED_MODEL_WS2812,
+        .max_leds = 3,
+        .led_pixel_format = pixel_format,
+#if CONFIG_HA_LED_WS2811_800KHZ
+        .led_model = LED_MODEL_WS2811_800KHZ,
+#else
+        .led_model = LED_MODEL_WS2811,
+#endif
         .flags.invert_out = false,
     };
     const led_strip_rmt_config_t rmt_config = {
         .clk_src = RMT_CLK_SRC_DEFAULT,
-        .resolution_hz = 10000000,
+        .resolution_hz = 20000000,
         .flags.with_dma = false,
     };
     s_mx = xSemaphoreCreateMutex();
@@ -133,6 +153,13 @@ esp_err_t ha_led_init(void) {
     ha_led_engine_init(&s_engine, &k_cfg, now_ms()); // idle, not linked until the wearable answers
     esp_err_t err = led_strip_new_rmt_device(&strip_config, &rmt_config, &strip);
     if (err != ESP_OK) return err;
+#if CONFIG_HA_LED_WS2811_800KHZ
+    ESP_LOGI(TAG, "WS2811: GPIO%d, 3 pixels, 800 kHz, %s byte order",
+             CONFIG_HA_LED_GPIO, CONFIG_HA_LED_RGB_ORDER ? "RGB" : "GRB");
+#else
+    ESP_LOGI(TAG, "WS2811: GPIO%d, 3 pixels, 400 kHz, %s byte order",
+             CONFIG_HA_LED_GPIO, CONFIG_HA_LED_RGB_ORDER ? "RGB" : "GRB");
+#endif
     // Above the detector task (5) so blink timing holds while the model runs.
     if (xTaskCreate(led_task, "ha_led", 3072, NULL, 6, NULL) != pdPASS) return ESP_ERR_NO_MEM;
     return ESP_OK;

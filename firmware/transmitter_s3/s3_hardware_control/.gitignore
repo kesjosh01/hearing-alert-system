@@ -1,5 +1,6 @@
 # ESP-IDF build output and downloaded components
 build/
+build-domestic/
 managed_components/
 
 # Machine-local ESP-IDF configuration

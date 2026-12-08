@@ -1,6 +1,6 @@
 # LILYGO T7 S3 v1.1 송신부
 
-T7 S3가 INMP441 오디오를 직접 분류하고 XIAO ESP32-C6에 알림을 보냅니다. 마이크는 16 kHz로 수집하며, 최근 1초의 PCM을 0.5초마다 `domestic_alarm_full_20261204` int8 DS-CNN에 입력합니다. 화재는 최근 3개 창 중 2개에서 순위와 관계없이 화재 점수가 80점 이상이면 감지합니다. 초인종은 연속 3개 창에서 모두 초인종이 1위이고 240점 이상이면 감지합니다. 오디오가 끊기면 연속 창을 새로 모읍니다.
+제품 송신기 T7 S3는 INMP441 오디오를 직접 분류하고 XIAO ESP32-C6에 알림을 보냅니다. 마이크는 16 kHz로 수집하며, 최근 1초의 PCM을 0.5초마다 int8 DS-CNN에 입력합니다. 제품 송신기의 기본 모델은 `domestic_alarm_full_20261204`이며 임계값은 화재 80, 초인종 240입니다. 최근 3개 창 중 2개 이상에서 목표 클래스가 1위이고 점수가 임계값에 도달하면 판정합니다. 오디오가 끊기면 연속 창을 새로 모읍니다. GPIO10 WS2811 LED를 포함한 하드웨어 제어 송신기는 [`s3_hardware_control`](s3_hardware_control/README.md)에서 별도로 안내합니다.
 
 | 부품 핀 | 연결 |
 | --- | --- |
@@ -16,7 +16,7 @@ L/R은 모듈에서 논리 레벨을 정하는 입력입니다. 보드에 이미
 | 초인종 | `0x101`, 한 사건에 1회. 5초간 감지가 없으면 재무장 |
 | 기타 | 송신 없음 |
 
-`main/microphone.c`는 I2S 수집, `main/detector.cc`는 창 조립·추론·발행, `main/detection.c`는 창별 점수 판정과 반복 제어를 담당합니다. 모델 파일과 임계값은 같은 모델 디렉터리에서 빌드합니다. 무선 재전송은 기존 `ha_sender`가 원래 순번으로 수행합니다. 송신 큐가 알림을 거절하면(`QUEUE_FULL`·`BUSY` 등) 그 창의 판정을 없던 것으로 되돌려 알림 횟수를 소모하지 않고, 소리가 계속 감지되는 다음 창에서 다시 발행합니다.
+`main/microphone.c`는 I2S 수집, `main/detector.cc`는 창 조립·추론·발행, `main/detection.c`는 2/3 판정과 반복 제어를 담당합니다. 모델 파일과 임계값은 같은 모델 디렉터리에서 빌드합니다. 무선 재전송은 기존 `ha_sender`가 원래 순번으로 수행합니다. 송신 큐가 알림을 거절하면(`QUEUE_FULL`·`BUSY` 등) 그 창의 판정을 없던 것으로 되돌려 알림 횟수를 소모하지 않고, 소리가 계속 감지되는 다음 창에서 다시 발행합니다.
 
 ## 빌드·설정
 
@@ -46,9 +46,9 @@ HA_S3_PROJECT=product ./tools/flash.sh --build-only both
 HA_S3_PROJECT=product ./tools/flash.sh both
 ```
 
-송신기 모니터는 플래시할 때 출력된 명령으로 엽니다. 부팅 로그에 `domestic_alarm_full_20261204 ready`가 뜨는지 확인합니다. 화재음과 초인종을 각각 재생하고 S3의 `detected`·`TX`, C6의 화면·진동과 `EVENT displayed`, S3의 같은 순번·ID `ACK`를 확인합니다. 직전 모델은 `HA_S3_MODEL=domestic_alarm_full_20261203`로 선택합니다. 12월 1일 모델은 `HA_S3_MODEL=domestic_alarm_full_20261201`로 선택합니다. 이전 국내 사이렌 모델은 `HA_S3_MODEL=domestic_siren_20261201`로 선택합니다. 다른 이전 모델은 `HA_S3_MODEL=domestic_overfit_20261119` 또는 `HA_S3_MODEL=native40_r06_v1`을 지정합니다. 모델마다 별도 빌드 디렉터리를 사용합니다.
+송신기 모니터는 플래시할 때 출력된 명령으로 엽니다. 부팅 로그에 `domestic_alarm_full_20261203 ready`가 뜨는지 확인합니다. 화재음과 초인종을 각각 재생하고 S3의 `detected`·`TX`, C6의 화면·진동과 `EVENT displayed`, S3의 같은 순번·ID `ACK`를 확인합니다. 필요하면 제품 프로젝트에 한해 `HA_S3_MODEL`로 다른 모델을 선택합니다. 모델마다 별도 빌드 디렉터리를 사용합니다.
 
-[과적합 int8 모델의 출처·점수 변환·검증 범위](../../ml/models/domestic_alarm_full_20261204/README.md)
+[2026-12-03 모델의 출처·판정 정책·검증 범위](../../ml/models/domestic_alarm_full_20261203/README.md)
 
 ## ML·제어 팀용 연결 안내
 
@@ -74,13 +74,13 @@ ha_publish_events(ids, 2, results, tokens);   // 순서와 무관하게 FIRE →
 | 중복 생성 방지 | **호출자 책임**입니다. 호출 1회는 항상 새 알림이 됩니다. 매 추론 프레임마다 호출하지 말고, rising edge·재알림 간격·재무장을 ML/상위 제어에서 결정하세요. 같은 소리의 재전송은 내부에서 같은 `(session, seq, id)`로 처리합니다 |
 | 결과 관찰 | `ha_sender_set_status_callback()`이 `ACKED`/`EXPIRED`/`EVICTED`/`CANCELED`를 token과 함께 알려 줍니다. 콜백은 송신 작업에서 실행되므로 블로킹하지 마세요 |
 | 취소 | `ha_cancel_event(token)`. 이미 송신한 이벤트는 C3가 접수했을 수 있습니다 |
-| 수신부 연결 상태 | `ha_sender_set_link_callback()`(2026-12-02). 등록·접속·stale 아님을 만족하면 `true`이고, 바뀔 때마다 송신 작업에서 호출합니다. 로그는 `LINK UP`/`LINK DOWN`입니다. 이 제품 프로젝트에는 LED가 없고, WS2812B 표시는 [`s3_hardware_control`](s3_hardware_control/README.md)에 있습니다 |
+| 수신부 연결 상태 | `ha_sender_set_link_callback()`(2026-12-02). 등록·접속·stale 아님을 만족하면 `true`이고, 바뀔 때마다 송신 작업에서 호출합니다. 로그는 `LINK UP`/`LINK DOWN`입니다. 이 제품 프로젝트에는 LED가 없고, GPIO10의 WS2811 LED 3개 표시는 [`s3_hardware_control`](s3_hardware_control/README.md)에 있습니다 |
 | S3 자체 조명 | `ha_sender_set_local_alert_hook()`. 유효한 ID면 큐 접수 결과와 관계없이 호출자 문맥에서 즉시 호출되고, C3 ACK를 기다리지 않습니다. 이 저장소에는 LED 드라이버가 없습니다 |
 | ACK의 의미 | 수신부(2026-11-17부터 XIAO ESP32-C6)가 그 알림 화면을 LCD로 보냈다는 뜻입니다([수신부 ACK 계약](../receiver_c6/README.md#ack-계약--화면에-뜬-뒤-ack-2026-11-17)). 사용자가 알아챘다는 뜻은 아닙니다. 화면에 못 띄우면 ACK가 오지 않아 재전송이 이어지고, TTL이 지나면 `EXPIRED`가 됩니다 |
 
 ## PC에서 판정 정책 시험
 
-저장소 루트에서 아래 명령을 실행하면 화재 2/3·초인종 연속 3창의 점수 경계, 재알림 상한, 재무장, 오디오 단절 후 중복 억제를 확인할 수 있습니다.
+저장소 루트에서 아래 명령을 실행하면 2/3 점수 경계, 재알림 상한, 재무장, 오디오 단절 후 중복 억제를 확인할 수 있습니다.
 
 ```bash
 cc -std=c11 -Wall -Wextra -Werror -Ifirmware/transmitter_s3/main \

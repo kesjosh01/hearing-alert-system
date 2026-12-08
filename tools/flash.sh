@@ -13,7 +13,7 @@ usage() {
   ./tools/flash.sh s3|c6 [포트]             한 보드만 플래시 (포트 생략 시 자동 검색)
     S3에는 s3_hardware_control(LED 제어 + 소리 감지 + 통신)을 올립니다.
   HA_S3_PROJECT=product ./tools/flash.sh s3   LED 없는 제품 송신부(transmitter_s3)
-  HA_S3_MODEL=domestic_overfit_20261119 ./tools/flash.sh   이전 과적합 S3 + C6 플래시
+  하드웨어 제어 S3는 domestic_alarm_full_20261203 모델을 고정 사용합니다.
   HA_C6_USB_LOG=1 ./tools/flash.sh c6     USB 연결 중 C6 로그가 끊기지 않는 시험용 C6
   ./tools/flash.sh --build-only [both|s3|c6]   USB 없이 빌드
   ./tools/flash.sh --monitor s3|c6 포트      플래시 후 로그 열기 (종료 Ctrl+])
@@ -54,9 +54,16 @@ case "$s3_project" in
     product) projects[s3]=transmitter_s3; s3_prefix=ml_s3; s3_label="transmitter_s3 (LED 없음, 소리 감지 + 통신)" ;;
     *) fail "알 수 없는 HA_S3_PROJECT: $s3_project (hardware 또는 product)" ;;
 esac
-s3_model=${HA_S3_MODEL:-domestic_alarm_full_20261204}
+if [[ $s3_project == hardware ]]; then
+    s3_model=domestic_alarm_full_20261203
+    [[ -z ${HA_S3_MODEL:-} || ${HA_S3_MODEL} == "$s3_model" ]] || \
+        fail "s3_hardware_control은 domestic_alarm_full_20261203만 사용합니다. HA_S3_MODEL 설정을 제거하세요."
+else
+    s3_model=${HA_S3_MODEL:-domestic_alarm_full_20261203}
+fi
 case "$s3_model" in
-    domestic_alarm_full_20261204|domestic_alarm_full_20261203|domestic_alarm_full_20261201) s3_suffix=_$s3_model ;;
+    domestic_alarm_full_20261203) s3_suffix=_domestic_alarm_full_20261203 ;;
+    domestic_alarm_full_20261201) s3_suffix=_domestic_alarm_full_20261201 ;;
     domestic_siren_20261201) s3_suffix=_domestic_siren_20261201 ;;
     native40_r06_v1) s3_suffix= ;;
     domestic_overfit_20261119) s3_suffix=_domestic_overfit ;;

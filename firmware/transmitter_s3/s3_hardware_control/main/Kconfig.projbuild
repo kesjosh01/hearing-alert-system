@@ -1,8 +1,26 @@
 menu "S3 hardware control"
+    config HA_FIRE_REQUIRED_HITS
+        int "Fire detections required in the last 3 windows"
+        range 1 3
+        default 2
+    config HA_BELL_REQUIRED_HITS
+        int "Doorbell detections required in the last 3 windows"
+        range 1 3
+        default 2
+    config HA_FIRE_REQUIRES_ARGMAX
+        bool "Require fire to have the highest score"
+        default y
+
     config HA_LED_GPIO
-        int "WS2812B data GPIO (through SN74AHCT125N)"
+        int "WS2811 data GPIO (through SN74AHCT125N)"
         range 0 48
         default 10
+    config HA_LED_RGB_ORDER
+        bool "WS2811 pixels use RGB byte order (disable for GRB)"
+        default y
+    config HA_LED_WS2811_800KHZ
+        bool "WS2811 uses 800 kHz data mode (default for NeoPixel-compatible modules)"
+        default y
     config HA_LED_BRIGHTNESS
         int "LED level for 100 % brightness (1-255)"
         range 1 255

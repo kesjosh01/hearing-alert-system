@@ -10,7 +10,8 @@ extern "C" {
 #endif
 
 /*
- * One WS2812B shows, in priority order (2026-12-03, colour-blind safe; the
+ * Three WS2811 pixels show the same color and pattern, in priority order
+ * (2026-12-03, colour-blind safe; the
  * pattern alone tells the states apart, see led_pattern.h):
  *   fire               red, full brightness, temporal-3 blink
  *   doorbell           cyan, full brightness, 1 s breathing
