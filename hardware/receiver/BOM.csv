@@ -1,0 +1,21 @@
+Group,Ref,Qty,Part,Value / Part number,Package,LCSC,Note
+PCB,U1,1,MCU board,Seeed Studio XIAO ESP32-C6 (113991254),Castellated SMT,,
+PCB,"R1, R2",2,Resistor (battery divider),100k,0805,C17407,
+PCB,R3,1,Resistor (NPN base),1k,0805,C17513,
+PCB,Q1,1,NPN transistor (motor driver),S8050 (1=B 2=E 3=C),SOT-23,C2146,
+PCB,D1,1,Flyback diode,1N4148W (1=K 2=A),SOD-123,C81598,
+PCB,J1,1,LCD FFC connector,"AFC01-S08FCA-00, 8P 0.5mm, bottom contact",SMD,C262657,
+PCB,J2,1,Battery connector,"NW3-A2001-02AW, PH2.0 2P","Through-hole right angle, 2.0mm pitch, mounted on bottom side",C225207,Footprint A2001WR-2P
+PCB,SW1,1,Side tact switch,YST-1112E,SMD,,
+PCB,PCB,1,Carrier PCB,"receiver2, D38mm, 2 layers, 1.6mm",,,pcb/Gerber_receiver2.zip
+Off-board,U2,1,Display,"EastRising ER-TFTM1.28-1 (GC9A01, 1.28in, 240x240)",,,
+Off-board,,1,FFC cable,"8P 0.5mm pitch, Type A",,,Length to fit one U-fold between display and PCB
+Off-board,BT1,1,Battery,"LiPo 3.7V 400mAh 502530, protection circuit, PH2.0 plug",,,Measured approx. 32 x 25 x 4.5 mm
+Off-board,M1,1,Vibration motor,"MotorBank DVM1027, D10 x 3.2mm, 3V coin, wire leads",,,Soldered to M+ / M- pads
+Mechanical,,1,Case top,PLA 3D print,,,
+Mechanical,,1,Case back,PLA 3D print,,,
+Mechanical,,1,Button plunger,PLA 3D print,,,
+Mechanical,,1,Button cap,PLA 3D print,,,
+Mechanical,,4,Tapping screw,M2 x 6,,,
+Mechanical,,1,Watch strap,"20mm quick release, Galaxy Watch 4-7 compatible",,,
+Mechanical,,1,Adhesive,CA or epoxy,,,Motor to case back
