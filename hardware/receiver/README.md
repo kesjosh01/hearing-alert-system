@@ -9,6 +9,7 @@
 | 파일 | 내용 |
 | --- | --- |
 | [BOM.md](BOM.md) · [BOM.csv](BOM.csv) | 부품 목록 (PCB 실장 부품, 기판 밖 전자부품, 기구·소모품) |
+| [cad/receiver_case.step](cad/receiver_case.step) | 케이스 3D 모델 (STEP) |
 | [ASSEMBLY.md](ASSEMBLY.md) | 납땜 → 점검 → 펌웨어 → 케이스 출력·조립 순서 |
 | [pcb/Gerber_receiver2.zip](pcb/Gerber_receiver2.zip) | receiver2 PCB 제조용 거버·드릴 파일 (EasyEDA v6.5.61에서 내보냄) |
 | [pcb/receiver2_schematic.pdf](pcb/receiver2_schematic.pdf) | 회로도 (Rev 1.1) |
@@ -80,5 +81,5 @@ receiver2로 만들어 시험하면서 찾은 문제와, 지금 쓰고 있는 �
 
 ## 참고
 
-- 케이스 3D 모델 파일은 이 폴더에 넣지 않았습니다.
+- 케이스 3D 모델은 [cad/receiver_case.step](cad/receiver_case.step)에 있습니다. 출력 방법은 [제작 매뉴얼](../../docs/BUILD_MANUAL.md#13-리시버-케이스-pla)을 참고하세요.
 - 진동모터 DVM1027과 배터리는 데이터시트가 없어 치수는 실측값입니다.

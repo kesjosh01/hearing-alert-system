@@ -12,6 +12,18 @@ https://github.com/user-attachments/assets/6a3453a6-4d90-4299-bc79-e286fa1bd8a9
 
 https://github.com/user-attachments/assets/afb441ae-18e9-459a-963e-5de843f9e805
 
+## 직접 만들기
+
+> **[제작 매뉴얼 바로가기 →](docs/BUILD_MANUAL.md)**
+> 부품 구매 → 3D 프린팅 → 트랜스미터 회로 → 리시버 PCB 납땜 → 펌웨어 업로드 → 조립 → 동작 확인까지 한 문서에 정리했습니다.
+
+| 만들 것 | 바로가기 |
+| --- | --- |
+| 조명형 트랜스미터 | [매뉴얼 2~4장](docs/BUILD_MANUAL.md#2-트랜스미터-회로-제작) · [부품 목록](hardware/transmitter/BOM.md) · [CAD](hardware/transmitter/cad/) |
+| 손목 워치형 리시버 | [매뉴얼 5~7장](docs/BUILD_MANUAL.md#5-리시버-pcb-납땜) · [부품 목록](hardware/receiver/BOM.md) · [PCB 거버](hardware/receiver/pcb/Gerber_receiver2.zip) · [CAD](hardware/receiver/cad/) |
+| 3D 프린팅 | [매뉴얼 1장](docs/BUILD_MANUAL.md#1-3d-프린팅) |
+| 펌웨어 | [매뉴얼 3장·6장](docs/BUILD_MANUAL.md#3-트랜스미터-펌웨어-업로드와-점검), `./tools/flash.sh` |
+
 ## 1. 시스템 구성
 
 ```text
@@ -32,7 +44,7 @@ INMP441 마이크 → ESP32-S3 (1초 log-Mel 창, 0.5초 이동 → INT8 DS-CNN 
 | 트랜스미터 | LILYGO T7-S3(ESP32-S3), INMP441 마이크(GPIO4/5/6 = SCK/WS/SD, L/R 접지), WS2811 3 W 체인형 RGB LED 3개(GPIO10 → SN74AHCT125N 레벨 시프터 → 330 Ω), 5 V 3 A DC 어댑터. 투명 PETG 조명갓 + 반투명 산란 갓 + PLA 상·하부 베이스(트위스트락), 높이 약 243 mm |
 | 리시버 | Seeed XIAO ESP32-C6, GC9A01 1.28" 원형 LCD, Ø10 코인 진동모터(S8050 구동), 502530 LiPo 400 mAh, Ø38 mm 2층 캐리어 PCB(receiver2), PLA 2피스 케이스 42.2 × 54.4 × 15.8 mm, 20 mm 퀵릴리즈 스트랩 |
 
-1세트 시작품 제작비는 136,891원(트랜스미터 89,891원 + 리시버 47,000원)이며, 모든 부품은 일반 온라인 쇼핑몰에서 살 수 있습니다. 핀 배치는 [송신부 안내](firmware/transmitter_s3/s3_hardware_control/README.md)와 [수신부 안내](firmware/receiver_c6/README.md)에 있습니다.
+1세트 시작품 제작비는 136,891원(트랜스미터 89,891원 + 리시버 47,000원)이며, 모든 부품은 일반 온라인 쇼핑몰에서 살 수 있습니다. 하드웨어 상세는 [송신부 하드웨어](hardware/transmitter/README.md)와 [수신부 하드웨어](hardware/receiver/README.md), 만드는 순서는 [제작 매뉴얼](docs/BUILD_MANUAL.md)에 있습니다.
 
 ### 알림 표시
 
@@ -93,11 +105,12 @@ VS Code 실행 방법과 실기기 확인 절차는 [펌웨어 안내](firmware/
 
 | 디렉터리 | 역할 |
 | --- | --- |
+| `hardware/` | 트랜스미터·리시버 부품 목록, 리시버 PCB(거버·회로도), 하우징·케이스 CAD |
 | `firmware/` | ESP32-S3 송신부·XIAO ESP32-C6 수신부 펌웨어와 공통 통신 코어(`common/ha_comm`) |
 | `ml/` | 데이터 전처리, YAMNet·DS-CNN 학습·평가, INT8 변환, 배포 모델 |
 | `communication_tests/` | SoftAP UDP 기초 통신 실험(ESP-NOW는 이전 검토 후보로 보존) |
 | `tools/` | 보드 플래시 스크립트, 통신 모니터·로그 분석 도구 |
-| `docs/` | 시스템 구조, 통신 프로토콜, 시험 기록, 모델 개발 기록 |
+| `docs/` | 제작 매뉴얼, 시스템 구조, 통신 프로토콜, 시험 기록, 모델 개발 기록 |
 
 ## 8. 결론
 
